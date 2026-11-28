@@ -1,6 +1,6 @@
 # STATUS — Cozy Bistro 3D
 
-Updated: 2026-11-28
+Updated: 2026-11-29
 
 **Status:** ✅ THE GAME IS BACK since 2026-11-23 06:30 UTC, from zero, on our
 own server: SpacetimeDB 2.3.0 on the shared Hetzner box, players' address
@@ -17,20 +17,20 @@ NOT been told yet; the message for them is drafted
 (`docs/decisions/discord-back.md`) and waits for Andreas's yes. Note: `cozybistro.gr` does not exist; the only live
 address is cozy-bistro.com.
 
-**In progress / unfinished (Next #0: only deleting the leftovers is left):**
+**In progress / unfinished:** nothing. The install is finished: the box
+leftovers (old scripts, old key, .bak copies, including two in
+`/opt/edu-admin`) were deleted on 29 Nov with Andreas's yes.
 - (Done 23 Nov, checked 28 Nov: the nightly job. It ran every night
   24–28 Nov at 03:32 UTC, each run made a backup (26–28 MB) and brought
   the database back up in about 4 s. 7 backups are kept; the two that
-  can't be opened have rotated out. The old scripts are in
-  `/root/cozybistro-fix/old` on the box; delete with the leftovers.)
+  can't be opened have rotated out.)
 - (Done 23 Nov: backup key. The first key was deleted before it was stored
   anywhere, so `cozybistro-20261122-215020` and `-20261123-063649` cannot
   be opened; they rotate out by themselves. New pair made, backup
   `-20261123-065155` restored on the PC with it (`dunnin`, restaurant 1,
   same signing keys). The private half is in Andreas's Bitwarden, entry
   `Cozy Bistro backup key (age)`; his stored copy was compared with the
-  original before the PC file was deleted. Leftover on the box:
-  `/opt/cozybistro-backup.pub.old`, delete with the fix folder.)
+  original before the PC file was deleted.)
 - (Done 23 Nov: staging. `dunnin` exists on `dunnin-staging` (checked on the
   server), `main` and `staging` are at the same commit, and
   /staging/cozy-bistro-3d/ serves a build for `wss://db.cozy-bistro.com`:
@@ -76,15 +76,8 @@ security change). Andreas can delete it in Explorer, or just leave it.
   `/var/log/cozybistro-nightly.log` says "removed N old log piece(s)".
 
 **Next:**
-0. [you: yes to deleting leftovers] (Readings done 28 Nov, see "Disk
-   growth".) With Andreas's OK delete this install's leftovers on the box
-   (all still there on 28 Nov, about 90 KB): `/root/cozybistro-fix/`, `/opt/cozybistro-backup.pub.old`,
-   `/etc/fstab.bak-20261122-212045`, `/opt/offsite-push.sh.bak-20261122-2153`,
-   and in `/opt/edu-admin` (education project's folder) the two files
-   `Caddyfile.bak-20261122-2130` and `docker-compose.yml.bak-20261122-2130`.
-   Done when: the leftovers are gone (a listing shows them missing).
-1. [you: post in Discord] (after #0; the growth readings no longer hold
-   it up, real growth can only be measured with players) Tell the testers the game is back and starts from zero (text,
+1. [you: post in Discord] (nothing blocks it now; real growth can only
+   be measured with players) Tell the testers the game is back and starts from zero (text,
    and the three server checks that must be green first:
    `docs/decisions/discord-back.md`), then post Patch 12 notes
    (`docs/patch-notes-12.md`: bump the date, post as two messages, swap the
@@ -145,6 +138,7 @@ security change). Andreas can delete it in Explorer, or just leave it.
   in-game flows there are verified by Andreas, not me.
 
 ## History
+- 2026-11-29: Next #0 done. Box readings on 28 Nov: nightly backups 24–28 Nov all made, disk 3%; live database asleep between visits (see "Disk growth"). With Andreas's yes, the six install leftovers were deleted on 29 Nov; a listing shows them gone and the live fstab, offsite-push.sh and edu-admin Caddyfile/compose untouched, game container up. Old OneDrive folder: config lines removed, folder kept (Codex deny-delete rule).
 - 2026-11-28: The PC's long PATH (9,295 characters, 67 dead build folders of "Humanity At War 2", which made `npm run build` fail with "'tsc' is not recognized") is solved: that project stopped .NET from adding folders (its `docs/SDK_PATH.md`), Windows' saved PATH is clean, and after Andreas restarted the Claude app a session's PATH is about 2,000 and cmd finds node and npm. Nothing in this project changed for it. 8726c25
 - 2026-11-28: Guest wishes, tidy-up: the page reads the wish fields and the two reducers through the generated types (the "may be missing" types are gone). `tsc`, build and the 29 tests pass; pushed to both branches, both pages serve the new build and connect, no read error. Not seen: a wish in the live game after this change (needs a login). Found on the way: the "file names never match" note of 23 Nov was wrong, the cause was building in Git Bash (CLAUDE.md step 3 corrected again); and the PC's PATH problem (line above). 571386c
 - 2026-11-27: Guest wishes CHECKED ON LIVE by Andreas (restaurant 1). A ⚡ wish that came by itself: tapped after 8 s, plate 22 s after the wish, +$10, "Guest wish ⚡🎂" in his Ledger screenshot. A 🎂 wish forced from Dev tools: tapped after 5 s, +$6 (server log and ledger table; it came after his screenshot). No error from the wish code in the module log. The feature is done.
