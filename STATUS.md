@@ -94,13 +94,12 @@ and drops its old lines from `~/.claude/skills/start/groups.txt` and
    feedback tuning in #2), B edge-docked layout, D first seasonal event.
 
 **Waiting on Andreas:**
-- **This PC, your call (not this project):** the Claude app's PATH
-  carries about 70 old build folders of "Humanity At War 2" and is 9,295
-  characters long. Windows' command shell stops finding programs above
-  8,191, so `npm run build` failed here with "'tsc' is not recognized"
-  until I used a short PATH for my own commands. The PATH saved in
-  Windows is short (2,580), so restarting the Claude app may be all it
-  needs; if it comes back, that project's tools are adding the folders.
+- **This PC: restart the Claude app (one minute).** The app still runs
+  with a 9,295-character PATH (67 dead build folders of "Humanity At War
+  2"); above 8,191 `npm run build` fails with "'tsc' is not recognized".
+  The cause is fixed in that project (28 Nov, its `docs/SDK_PATH.md`) and
+  Windows' saved PATH is clean (2,472). After the restart
+  `$env:PATH.Length` should print about 2,500; if not, restart the PC.
 - **Post this text? yes / change X.** The Discord message "the game is
   back, everyone starts from zero and why" is drafted in
   `docs/decisions/discord-back.md`, with the four choices made in it (how
