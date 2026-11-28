@@ -17,13 +17,12 @@ NOT been told yet; the message for them is drafted
 (`docs/decisions/discord-back.md`) and waits for Andreas's yes. Note: `cozybistro.gr` does not exist; the only live
 address is cozy-bistro.com.
 
-**In progress / unfinished (Next #0: only readings on the box are left):**
-- (Done 23 Nov: the nightly job's lock fix is on the server. The first
-  scheduled run had skipped itself, see README "What was tested". The job
-  now runs at 03:32 UTC; run by hand after the install: 2 s of downtime,
-  backup made. Check once that the run of 24 Nov 03:32 is in
-  `/var/log/cozybistro-nightly.log`. The old scripts are in
-  `/root/cozybistro-fix/old` on the box; delete that folder after it.)
+**In progress / unfinished (Next #0: only deleting the leftovers is left):**
+- (Done 23 Nov, checked 28 Nov: the nightly job. It ran every night
+  24–28 Nov at 03:32 UTC, each run made a backup (26–28 MB) and brought
+  the database back up in about 4 s. 7 backups are kept; the two that
+  can't be opened have rotated out. The old scripts are in
+  `/root/cozybistro-fix/old` on the box; delete with the leftovers.)
 - (Done 23 Nov: backup key. The first key was deleted before it was stored
   anywhere, so `cozybistro-20261122-215020` and `-20261123-063649` cannot
   be opened; they rotate out by themselves. New pair made, backup
@@ -62,24 +61,30 @@ security change). Andreas can delete it in Explorer, or just leave it.
   by-hand nightly run of 16:15 did its first real prune step (dropped the
   oldest snapshot, "removed 0 old log piece(s)"), database fine after.
   Backups are now 24 MB each (were 2.3 MB).
+- 28 Nov 20:04 UTC: 217 MB used (3%). Live log 142 MB (+4 MB in 5 days),
+  staging 57 MB (+40). Low because **live was asleep most of the week**:
+  SpacetimeDB loads a database only when someone connects, and the nightly
+  restart puts it back to sleep. Live woke only 23 Nov 16:16 and 27 Nov
+  22:20 (a player). Harmless for players: restaurants of offline owners
+  are frozen anyway and paid in one go on return (`restaurant_sim.rs`,
+  "on-demand freeze"). Its newest log piece grew 60 MB in about 16.5 h
+  awake, about 3.6 MB an hour. No log piece removed yet ("2 proven
+  snapshots, nothing to prune" each night). So the real growth with
+  players is still unmeasured; read again a few days after testers return.
 - Next reading: `df -m /opt/cozy-bistro/data` and
-  `du -sm /opt/cozy-bistro/data/replicas/*/clog` on the box. Pruning starts
-  only after the log passes 64 MB twice (about day 4 when idle); check then
-  that `/var/log/cozybistro-nightly.log` says "removed N old log piece(s)".
+  `du -sm /opt/cozy-bistro/data/replicas/*/clog` on the box; check that
+  `/var/log/cozybistro-nightly.log` says "removed N old log piece(s)".
 
 **Next:**
-0. [you: yes to read-only checks on the box, then to deleting leftovers]
-   On or after 24 Nov 04:00 UTC: read `/var/log/cozybistro-nightly.log`
-   (did the 03:32 run make a backup?), take the second growth reading
-   ("Disk growth"), then with Andreas's OK delete this install's leftovers
-   on the box: `/root/cozybistro-fix/`, `/opt/cozybistro-backup.pub.old`,
+0. [you: yes to deleting leftovers] (Readings done 28 Nov, see "Disk
+   growth".) With Andreas's OK delete this install's leftovers on the box
+   (all still there on 28 Nov, about 90 KB): `/root/cozybistro-fix/`, `/opt/cozybistro-backup.pub.old`,
    `/etc/fstab.bak-20261122-212045`, `/opt/offsite-push.sh.bak-20261122-2153`,
    and in `/opt/edu-admin` (education project's folder) the two files
    `Caddyfile.bak-20261122-2130` and `docker-compose.yml.bak-20261122-2130`.
-   Done when: the nightly run of 24 Nov is in the log with a backup, a
-   second growth reading is written above, the leftovers are gone.
-1. [you: post in Discord] (after #0, and after a few days of growth
-   readings) Tell the testers the game is back and starts from zero (text,
+   Done when: the leftovers are gone (a listing shows them missing).
+1. [you: post in Discord] (after #0; the growth readings no longer hold
+   it up, real growth can only be measured with players) Tell the testers the game is back and starts from zero (text,
    and the three server checks that must be green first:
    `docs/decisions/discord-back.md`), then post Patch 12 notes
    (`docs/patch-notes-12.md`: bump the date, post as two messages, swap the
