@@ -76,33 +76,25 @@ security change). Andreas can delete it in Explorer, or just leave it.
   `/var/log/cozybistro-nightly.log` says "removed N old log piece(s)".
 
 **Next:**
-1. [you: post in Discord] (nothing blocks it now; real growth can only
-   be measured with players) Tell the testers the game is back and starts from zero (text,
-   and the three server checks that must be green first:
-   `docs/decisions/discord-back.md`), then post Patch 12 notes
-   (`docs/patch-notes-12.md`: bump the date, post as two messages, swap the
-   "never reset / refund" line as that file proposes), then the guest
-   wishes notes (`docs/patch-notes-13.md`, a draft). Done when: posted
-   with @Tester ping.
-2. [you: tester feedback] (after #1) Collect tester reactions to the new command bar + manual litter + staffing
-   gates (the in-game 💬 Feedback button feeds the admin inbox: Dev tools →
-   💬 FEEDBACK INBOX). Tune tile sizes/order per feedback — one-liners in
-   `v2/src/ui/CommandDock.ts`.
-3. [you: pick later] Still parked, compared in
-   `docs/decisions/next-feature.md`: A button grouping (cheap; fits the
-   feedback tuning in #2), B edge-docked layout, D first seasonal event.
+1. [you: pick the next feature, by 1 Dec if it is the Christmas event]
+   Options compared in `docs/decisions/next-feature.md` (C, guest wishes,
+   is done): A button grouping (cheap; better after feedback), B
+   edge-docked layout, D first seasonal event (small Christmas version
+   needs a yes by 1 Dec, 2 sessions). Also possible: fix the tap badges
+   drawing over the top bar ("Known problems").
+2. [auto] Prep: on or after 2 Dec, read-only on the box: the tester
+   feedback rows on live (the table behind Dev tools → 💬 FEEDBACK INBOX,
+   SELECT only), who signed up and played, and a disk-growth reading
+   with players. Write a short summary with 2–3 proposed tweaks into
+   `docs/decisions/tester-feedback.md`. Changes no code, sends nothing.
+   Done when: "Waiting on Andreas" asks "Feedback tweaks: A, B or C?".
+3. [you: tester feedback] (after #2) Pick which tweaks to make to the
+   command bar, manual litter and staffing gates (one-liners in
+   `v2/src/ui/CommandDock.ts`).
 
 **Waiting on Andreas:**
-- **Post this text? yes / change X.** The Discord message "the game is
-  back, everyone starts from zero and why" is drafted in
-  `docs/decisions/discord-back.md`, with the four choices made in it (how
-  plainly it names the cause, the apology, the promise "we lose a day, not
-  everything", no welcome-back gift). Server checks (29 Nov): backups ✅,
-  off-site copy ✅, nightly trimming not yet seen, so the draft proposes
-  swapping that one bullet for a true one. Same file, same yes: post Patch 12 as TWO
-  messages (it is 2,649 characters, Discord's limit is 2,000) and swap its
-  "will never silently reset again / refund" line for the proposed one.
-  Nothing is posted until Next #1.
+- **Next feature: D (small Christmas event), a bug fix, or wait for
+  feedback?** (Next #1.) The Christmas option needs a yes by 1 Dec.
 - Other projects, his call: (a) the live `/opt/offsite-push.sh` is newer than
   its copies in the TakeaSeat repo (`server/offsite-push.sh`) and the
   education repo (`ops/offsite-push.sh`); neither copy has the webstudio and
@@ -139,6 +131,7 @@ security change). Andreas can delete it in Explorer, or just leave it.
   in-game flows there are verified by Andreas, not me.
 
 ## History
+- 2026-11-29: Testers told the game is back. Andreas posted a SHORT Discord message himself (back at cozy-bistro.com, everyone starts from zero, sign up again, use 💬 Feedback), not the long draft; Patch 12/13 notes were not posted (he found the long version unimportant). The long draft stays in `docs/decisions/discord-back.md` for reference.
 - 2026-11-29: Next #0 done. Box readings on 28 Nov: nightly backups 24–28 Nov all made, disk 3%; live database asleep between visits (see "Disk growth"). With Andreas's yes, the six install leftovers were deleted on 29 Nov; a listing shows them gone and the live fstab, offsite-push.sh and edu-admin Caddyfile/compose untouched, game container up. Old OneDrive folder: config lines removed, folder kept (Codex deny-delete rule).
 - 2026-11-28: The PC's long PATH (9,295 characters, 67 dead build folders of "Humanity At War 2", which made `npm run build` fail with "'tsc' is not recognized") is solved: that project stopped .NET from adding folders (its `docs/SDK_PATH.md`), Windows' saved PATH is clean, and after Andreas restarted the Claude app a session's PATH is about 2,000 and cmd finds node and npm. Nothing in this project changed for it. 8726c25
 - 2026-11-28: Guest wishes, tidy-up: the page reads the wish fields and the two reducers through the generated types (the "may be missing" types are gone). `tsc`, build and the 29 tests pass; pushed to both branches, both pages serve the new build and connect, no read error. Not seen: a wish in the live game after this change (needs a login). Found on the way: the "file names never match" note of 23 Nov was wrong, the cause was building in Git Bash (CLAUDE.md step 3 corrected again); and the PC's PATH problem (line above). 571386c
