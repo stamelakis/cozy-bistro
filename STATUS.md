@@ -97,8 +97,9 @@ security change). Andreas can delete it in Explorer, or just leave it.
   back, everyone starts from zero and why" is drafted in
   `docs/decisions/discord-back.md`, with the four choices made in it (how
   plainly it names the cause, the apology, the promise "we lose a day, not
-  everything", no welcome-back gift) and the three server checks that must
-  be green on posting day. Same file, same yes: post Patch 12 as TWO
+  everything", no welcome-back gift). Server checks (29 Nov): backups ✅,
+  off-site copy ✅, nightly trimming not yet seen, so the draft proposes
+  swapping that one bullet for a true one. Same file, same yes: post Patch 12 as TWO
   messages (it is 2,649 characters, Discord's limit is 2,000) and swap its
   "will never silently reset again / refund" line for the proposed one.
   Nothing is posted until Next #1.

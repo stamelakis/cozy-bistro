@@ -1,8 +1,8 @@
 # Discord: "the game is back" (draft for the "post in Discord" item)
 
-Status: DRAFT, not posted. Andreas posts it himself, after the readings on
-the server (Next #0 in `STATUS.md`) and a few days of disk-growth readings. Question in `STATUS.md`: "Post this text?
-yes / change X".
+Status: DRAFT, not posted. Andreas posts it himself; the server checks
+were done 28–29 Nov (results below). Question in `STATUS.md`: "Post this
+text? yes / change X".
 
 ## The text (paste into Discord, replace DD-MM-2026 with the posting day)
 
@@ -69,6 +69,22 @@ the live server by themselves:
   "Disk growth").
 
 If one of them is not green on posting day, remove that claim or wait.
+
+**Result of the checks, 28–29 Nov:**
+- Nightly backup: ✅ every scheduled run 24–28 Nov made one (26–28 MB).
+- Copy in a second place: ✅ all `cozybistro-*` backups up to 28 Nov are
+  in Backblaze (`b2:TakeaSeat/backups`); the push logged "ok" every night.
+- Trimmed every night: ❌ not yet seen. Each night says "nothing to
+  prune"; the live database slept most of the week (STATUS "Disk
+  growth"), so its log hardly grew. Proposed: swap that bullet for one
+  that is true today (the database has its own size-capped disk, 7.8 GB):
+
+  ```
+  • The database has its own size-capped space on the server, and an automatic check watches the server every few minutes.
+  ```
+
+  Put the trimming claim back only after the log shows "removed N old
+  log piece(s)".
 
 Already true today: own server, a backup restored successfully (23 Nov, on
 the PC), the uptime check runs every 5 minutes, sign-up works on a fresh
