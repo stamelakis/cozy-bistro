@@ -45,10 +45,11 @@ address is cozy-bistro.com.
   live, 27 Nov". The code tidy-up after go-live is done too, 28 Nov.)
 
 Leftover from the OneDrive move: the old folder
-`C:\Users\andre\OneDrive\Documents\Restaurant Game` is EMPTY but was locked.
-Its deletion is approved: a later session removes it (only if still empty)
-and drops its old lines from `~/.claude/skills/start/groups.txt` and
-`~/.codex/config.toml`.
+`C:\Users\andre\OneDrive\Documents\Restaurant Game` is EMPTY. Its old lines
+in `groups.txt` and `~/.codex/config.toml` were removed on 28 Nov. The
+folder itself can't be deleted: it carries an "Everyone: deny delete" rule
+that the Codex sandbox put on it. Claude leaves it (changing that rule is a
+security change). Andreas can delete it in Explorer, or just leave it.
 
 **Disk growth (watch for a few days before telling testers):**
 - 22 Nov 21:36 UTC: 13 MB used of 7.8 GB (fresh, two empty databases).
