@@ -294,6 +294,26 @@ only got 1 point but served several". Read-only look at staging:
   roll-up skips the guest (`course_count == 0`). The log shows the
   order being rebuilt every tick ("built server-side order", 417 lines
   in 4 minutes).
-- Not fixed yet: it changes the guest tick (who pays), so it waits for
-  his OK (STATUS Next #2). It only hits guests who sit down while the
-  server cannot build an order, which on live needs an empty menu.
+- It only hits guests who sit down while the server cannot build an
+  order, which on live needs an empty menu.
+- **Fixed 29 Nov, commit `6b10c28`, on STAGING since 16:41:37 UTC**
+  (Andreas's OK the same day; live waits for his separate OK and goes
+  with the event's publish). The write-back now asks a small rule
+  (`v2/spacetime/src/guest_tick_rules.rs`: never replace a saved order
+  with an empty one). 7 new tests, 56 pass; 3 of them fail with the
+  old behaviour.
+  - Local server, old code: guests 1–3, seated before the menu was
+    filled, ate one dish and left with no roll-up line; the normal
+    guests 4 and 5 paid.
+  - Local server, new code: recipe list emptied 16:10:51 UTC, guests
+    12–14 sat down with no order, list refilled 16:12:10. Each kept
+    "soup,pasta", ate both dishes, paid 2200 cents and has a roll-up
+    line (16:13:54, 16:14:05, 16:14:32); Served went 3 → 8 with the
+    normal guests. The order was built in that one second and not again.
+  - Staging publish: empty migration plan, row counts the same before
+    and after (1 account, 1 restaurant, 26 furniture, 73 recipes, event
+    card 32). The staging restaurant was asleep (last tick 15:57 UTC,
+    nobody connected), so the new code has not run a guest there yet;
+    it does on Andreas's next visit.
+- Found on the way, NOT fixed: the same write-back also wipes the list
+  of plates a guest reserved. See `docs/decisions/vanishing-plates.md`.

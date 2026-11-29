@@ -89,33 +89,29 @@ security change). Andreas can delete it in Explorer, or just leave it.
    10–20 s freeze NOT reproduced, #2 poor look → he picked B (snow +
    decorations), built in `84bca61` (`v2/src/scene/WinterDecor.ts`),
    on staging, not yet seen by him. His steps: under "Waiting on
-   Andreas".
-2. [auto] Fix "leftover guests eat free and are not counted" (first
-   point under Known problems; approved by Andreas 29 Nov, staging
-   only, live needs his separate OK). Server change in the guest tick
-   (`restaurant_sim.rs`, the row write-back at the end of
-   `tick_guest_state` must keep an order that `auto_place_next_course`
-   just saved), as a small pure rule with a test, published to staging
-   first. Done when: `npm run test:server` has a test that fails
-   without the fix, and on a local server a guest who sat down while
-   the recipe list was empty pays and is counted once it is filled.
-3. [you: OK on screen for the live publish] (after #1) Live: tunnel,
-   publish `dunnin`, bring the bindings to `main`
+   Andreas". Staging's server also has the leftover-guest fix
+   (`6b10c28`) since 29 Nov 16:41 UTC.
+2. [you: OK on screen for the live publish] (after #1) Live: tunnel,
+   publish `dunnin` (this also takes the leftover-guest fix `6b10c28`
+   live), bring the bindings to `main`
    (`git merge --ff-only <staging tip>`, then one NEW commit on top,
    because Pages deploys a commit only once), `git push origin main
    main:staging` in one go, check both `index-*.js` names. Event stays
    off until 15 Dec. Target: by 12 Dec. Then a look on 15 Dec that it
    switched on by itself, and on 7 Jan that it ended. Done when: the
    "Done when" line in the decision page.
-4. [auto] Prep: on or after 2 Dec, read-only on the box: the tester
+3. [auto] Prep: on or after 2 Dec, read-only on the box: the tester
    feedback rows on live (the table behind Dev tools → 💬 FEEDBACK INBOX,
    SELECT only), who signed up and played, and a disk-growth reading
    with players. Write a short summary with 2–3 proposed tweaks into
    `docs/decisions/tester-feedback.md`. Changes no code, sends nothing.
    Done when: "Waiting on Andreas" asks "Feedback tweaks: A, B or C?".
-5. [you: tester feedback] (after #4) Pick which tweaks to make to the
+4. [you: tester feedback] (after #3) Pick which tweaks to make to the
    command bar, manual litter and staffing gates (one-liners in
    `v2/src/ui/CommandDock.ts`).
+5. [you: A or B] Plates vanish after use (Known problems, first
+   point; `docs/decisions/vanishing-plates.md`). The groundwork is
+   done; on "A" this becomes an [auto] fix with its own "done when".
 
 **Waiting on Andreas:**
 - **Try the Christmas event on staging again** (about 10 minutes, PC):
@@ -139,6 +135,10 @@ security change). Andreas can delete it in Explorer, or just leave it.
      street, Winter Lodge still yours.
   Report: "όλα οκ", or the step number that looked wrong (a screenshot
   helps). After that comes the question "live now?".
+- **Plates: A or B?** A = fix it so used plates come back dirty and
+  washing matters again (changes the game for every player, own item,
+  staging first). B = leave it. Recommended: A, after the event is
+  live. Detail: `docs/decisions/vanishing-plates.md`.
 - Other projects, his call: (a) the live `/opt/offsite-push.sh` is newer than
   its copies in the TakeaSeat repo (`server/offsite-push.sh`) and the
   education repo (`ops/offsite-push.sh`); neither copy has the webstudio and
@@ -150,16 +150,13 @@ security change). Andreas can delete it in Explorer, or just leave it.
   shows a real error screen; ask him to retry and screenshot it.
 
 **Known problems:**
-- Leftover guests eat free and are not counted (found 29 Nov, older
-  than the event, NOT fixed): a guest who sits down while the server
-  cannot build an order (empty recipe list or empty menu) gets one
-  dish once it can, pays nothing, and is missing from Served, the
-  rating and the event card. Cause: `tick_guest_state` writes the
-  guest row back from its older copy and wipes the order that
-  `auto_place_next_course` saved a moment before (it rebuilds it every
-  tick: 417 log lines in 4 minutes). On staging it hit the 7 guests
-  seated at 15:44 UTC when the recipe list arrived. Rare on live (the
-  lists are full there). Detail: decision page, "Counter question".
+- Plates vanish after use (found 29 Nov, NOT fixed, every guest): the
+  guest tick's row write-back also wipes the note of which plate a
+  guest took, so the plate never comes back dirty. Staging ran down to
+  0 plates (15:54 UTC), 0 dirty piles in 32 visits. Guests still eat
+  and pay. LIVE not looked at (same code).
+- Leftover guests ate free: fixed on STAGING (`6b10c28`), still on
+  LIVE until the next live publish. Rare there (needs an empty menu).
 - Staging's catalogs (recipes, ingredients, furniture) were ALL empty
   until 29 Nov; fix `5b8b15e` filled them at 15:44:20 UTC when
   `dunnin` reloaded the staging page, and staff cook since. LIVE has
@@ -192,6 +189,7 @@ security change). Andreas can delete it in Explorer, or just leave it.
   in-game flows there are verified by Andreas, not me.
 
 ## History
+- 2026-11-29: Leftover guests fixed (Next #2). A guest who sat down while the server could not build an order ate one dish, paid nothing and was not counted: the guest tick wrote its older copy of the row over the order saved a moment before. Now a small rule decides (`guest_tick_rules.rs`: never replace a saved order with an empty one). 7 new tests, 56 pass, 3 fail with the old behaviour. Local server: old code, 3 such guests left unpaid; new code, 3 such guests (recipe list emptied, then refilled) each ate both dishes, paid 2200 cents and were counted. Published to `dunnin-staging` 16:41:37 UTC with no data change; the staging restaurant was asleep, so no guest has run through it there yet. LIVE not touched. Found on the way: plates vanish (Known problems). 6b10c28
 - 2026-11-29: Testers told the game is back. Andreas posted a SHORT Discord message himself (back at cozy-bistro.com, everyone starts from zero, sign up again, use 💬 Feedback), not the long draft; Patch 12/13 notes were not posted (he found the long version unimportant). The long draft stays in `docs/decisions/discord-back.md` for reference.
 - 2026-11-29: Next #0 done. Box readings on 28 Nov: nightly backups 24–28 Nov all made, disk 3%; live database asleep between visits (see "Disk growth"). With Andreas's yes, the six install leftovers were deleted on 29 Nov; a listing shows them gone and the live fstab, offsite-push.sh and edu-admin Caddyfile/compose untouched, game container up. Old OneDrive folder: config lines removed, folder kept (Codex deny-delete rule).
 - 2026-11-28: The PC's long PATH (9,295 characters, 67 dead build folders of "Humanity At War 2", which made `npm run build` fail with "'tsc' is not recognized") is solved: that project stopped .NET from adding folders (its `docs/SDK_PATH.md`), Windows' saved PATH is clean, and after Andreas restarted the Claude app a session's PATH is about 2,000 and cmd finds node and npm. Nothing in this project changed for it. 8726c25
