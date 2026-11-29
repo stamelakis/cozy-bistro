@@ -109,8 +109,8 @@ security change). Andreas can delete it in Explorer, or just leave it.
 4. [you: tester feedback] (after #3) Pick which tweaks to make to the
    command bar, manual litter and staffing gates (one-liners in
    `v2/src/ui/CommandDock.ts`).
-5. [you: approve the "done when"] (after #2) Fix "plates vanish after
-   use" (Andreas chose A on 29 Nov; `docs/decisions/vanishing-plates.md`).
+5. [auto] (after #2) Fix "plates vanish after use" (Andreas chose A
+   and approved this line, 29 Nov; `docs/decisions/vanishing-plates.md`).
    The plate note survives the guest tick's write-back, as a rule with
    a test, after a look at why the page changes plate counts by
    itself. Done when: `npm run test:server` has a test that fails
@@ -142,9 +142,6 @@ security change). Andreas can delete it in Explorer, or just leave it.
      street, Winter Lodge still yours.
   Report: "όλα οκ", or the step number that looked wrong (a screenshot
   helps). After that comes the question "live now?".
-- **Plates fix (he chose A, 29 Nov): is the "done when" line of Next
-  #5 right?** "Yes" tags it [auto]; it then runs after the event is
-  live.
 - Other projects, his call: (a) the live `/opt/offsite-push.sh` is newer than
   its copies in the TakeaSeat repo (`server/offsite-push.sh`) and the
   education repo (`ops/offsite-push.sh`); neither copy has the webstudio and

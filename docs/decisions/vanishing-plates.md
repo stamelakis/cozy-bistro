@@ -5,7 +5,8 @@ Found while fixing the leftover-guest bug (`christmas-event.md`,
 guest, not only leftover ones.
 
 **Decision, 29 Nov: Andreas chose A (fix it).** It is STATUS Next #5,
-to run after the event is live; its "done when" line waits for his yes.
+to run after the event is live; he approved its "done when" line the
+same day ("Yes, as written"), so the item is tagged [auto].
 
 ## What happens
 
