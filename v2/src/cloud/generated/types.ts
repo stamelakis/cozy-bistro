@@ -329,6 +329,22 @@ export const HiredStaffMember = __t.object("HiredStaffMember", {
 });
 export type HiredStaffMember = __Infer<typeof HiredStaffMember>;
 
+export const HolidayProgress = __t.object("HolidayProgress", {
+  id: __t.u64(),
+  username: __t.string(),
+  eventId: __t.string(),
+  guests: __t.u32(),
+  keepsake: __t.bool(),
+  keepsakeAtMicros: __t.i64(),
+});
+export type HolidayProgress = __Infer<typeof HolidayProgress>;
+
+export const HolidayTest = __t.object("HolidayTest", {
+  id: __t.u32(),
+  onUntilMicros: __t.i64(),
+});
+export type HolidayTest = __Infer<typeof HolidayTest>;
+
 export const IngredientCost = __t.object("IngredientCost", {
   ingredientId: __t.string(),
   costCents: __t.i64(),
