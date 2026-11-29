@@ -76,12 +76,13 @@ security change). Andreas can delete it in Explorer, or just leave it.
   `/var/log/cozybistro-nightly.log` says "removed N old log piece(s)".
 
 **Next:**
-1. [you: pick the next feature, by 1 Dec if it is the Christmas event]
-   Options compared in `docs/decisions/next-feature.md` (C, guest wishes,
-   is done): A button grouping (cheap; better after feedback), B
-   edge-docked layout, D first seasonal event (small Christmas version
-   needs a yes by 1 Dec, 2 sessions). Also possible: fix the tap badges
-   drawing over the top bar ("Known problems").
+1. [you: approve the plan and its "done when"] Christmas event, SMALL
+   version (Andreas picked it 29 Nov; `docs/decisions/next-feature.md`
+   part D). About 15 Dec–6 Jan: winter look, more snow, one event goal
+   with a keepsake that stays. Must be reachable from a first-floor
+   restaurant, stay clear of the code's "season" (= reset cycle), end
+   cleanly. A planning session proposes details + "done when" first;
+   server publish needs his OK. Live by about 12 Dec to leave test time.
 2. [auto] Prep: on or after 2 Dec, read-only on the box: the tester
    feedback rows on live (the table behind Dev tools → 💬 FEEDBACK INBOX,
    SELECT only), who signed up and played, and a disk-growth reading
@@ -93,8 +94,8 @@ security change). Andreas can delete it in Explorer, or just leave it.
    `v2/src/ui/CommandDock.ts`).
 
 **Waiting on Andreas:**
-- **Next feature: D (small Christmas event), a bug fix, or wait for
-  feedback?** (Next #1.) The Christmas option needs a yes by 1 Dec.
+- **Christmas event plan: yes / change X** (Next #1), once its planning
+  session proposes it.
 - Other projects, his call: (a) the live `/opt/offsite-push.sh` is newer than
   its copies in the TakeaSeat repo (`server/offsite-push.sh`) and the
   education repo (`ops/offsite-push.sh`); neither copy has the webstudio and
