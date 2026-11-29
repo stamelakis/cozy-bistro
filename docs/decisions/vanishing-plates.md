@@ -2,7 +2,10 @@
 
 Found while fixing the leftover-guest bug (`christmas-event.md`,
 "Counter question"). Same cause, a different column, and it hits EVERY
-guest, not only leftover ones. Waits for Andreas: A or B below.
+guest, not only leftover ones.
+
+**Decision, 29 Nov: Andreas chose A (fix it).** It is STATUS Next #5,
+to run after the event is live; its "done when" line waits for his yes.
 
 ## What happens
 

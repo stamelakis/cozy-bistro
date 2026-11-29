@@ -109,9 +109,16 @@ security change). Andreas can delete it in Explorer, or just leave it.
 4. [you: tester feedback] (after #3) Pick which tweaks to make to the
    command bar, manual litter and staffing gates (one-liners in
    `v2/src/ui/CommandDock.ts`).
-5. [you: A or B] Plates vanish after use (Known problems, first
-   point; `docs/decisions/vanishing-plates.md`). The groundwork is
-   done; on "A" this becomes an [auto] fix with its own "done when".
+5. [you: approve the "done when"] (after #2) Fix "plates vanish after
+   use" (Andreas chose A on 29 Nov; `docs/decisions/vanishing-plates.md`).
+   The plate note survives the guest tick's write-back, as a rule with
+   a test, after a look at why the page changes plate counts by
+   itself. Done when: `npm run test:server` has a test that fails
+   without the fix; on a local server with plates in stock, a guest's
+   used plates come back dirty when the guest leaves, a dirty pile
+   shows, washing makes them clean again and the total stays the same
+   over 10 visits with the page open; then on staging Andreas sees
+   plates being washed. Live needs his separate OK.
 
 **Waiting on Andreas:**
 - **Try the Christmas event on staging again** (about 10 minutes, PC):
@@ -135,10 +142,9 @@ security change). Andreas can delete it in Explorer, or just leave it.
      street, Winter Lodge still yours.
   Report: "όλα οκ", or the step number that looked wrong (a screenshot
   helps). After that comes the question "live now?".
-- **Plates: A or B?** A = fix it so used plates come back dirty and
-  washing matters again (changes the game for every player, own item,
-  staging first). B = leave it. Recommended: A, after the event is
-  live. Detail: `docs/decisions/vanishing-plates.md`.
+- **Plates fix (he chose A, 29 Nov): is the "done when" line of Next
+  #5 right?** "Yes" tags it [auto]; it then runs after the event is
+  live.
 - Other projects, his call: (a) the live `/opt/offsite-push.sh` is newer than
   its copies in the TakeaSeat repo (`server/offsite-push.sh`) and the
   education repo (`ops/offsite-push.sh`); neither copy has the webstudio and
@@ -150,11 +156,9 @@ security change). Andreas can delete it in Explorer, or just leave it.
   shows a real error screen; ask him to retry and screenshot it.
 
 **Known problems:**
-- Plates vanish after use (found 29 Nov, NOT fixed, every guest): the
-  guest tick's row write-back also wipes the note of which plate a
-  guest took, so the plate never comes back dirty. Staging ran down to
-  0 plates (15:54 UTC), 0 dirty piles in 32 visits. Guests still eat
-  and pay. LIVE not looked at (same code).
+- Plates vanish after use (found 29 Nov, NOT fixed, every guest; fix
+  chosen, Next #5): a used plate never comes back dirty. Staging ran
+  down to 0 plates; guests still eat and pay. LIVE not looked at.
 - Leftover guests ate free: fixed on STAGING (`6b10c28`), still on
   LIVE until the next live publish. Rare there (needs an empty menu).
 - Staging's catalogs (recipes, ingredients, furniture) were ALL empty
