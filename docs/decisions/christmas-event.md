@@ -192,7 +192,7 @@ push.
    Afterwards check `spacetime logs --server cozybox dunnin-staging`
    and `SELECT * FROM holiday_progress` show his count.
 2. Andreas's OK on screen, then live: publish `dunnin`, bring the
-   bindings to `main` (`git merge --ff-only <staging tip, now 350bc29>`, then one new
+   bindings to `main` (`git merge --ff-only <staging tip, now 61e82d9>`, then one new
    commit on top: Pages deploys a commit only once), `git push origin
    main main:staging` in one go, check both `index-*.js` names. Event
    stays off until 15 Dec.
@@ -218,6 +218,9 @@ push.
      glow at night, a decorated tree by the door, a wreath, a snowman;
      built from simple shapes in code.
    - **C. Drop the street look**, keep snowfall and the card (an hour).
+   - **He picked B.** Built the same day in `84bca61` (one commit, not
+     the two I announced: lamp posts mix snow and garland, so a split
+     would have been artificial). See "Winter look B" below.
 3. **Staff idle.** Cause: `recipe_meta`, `ingredient_cost`,
    `furniture_cost`, `furniture_meta` were all empty on staging, so the
    server could not build an order ("ticketless 120s — kitchen can't
@@ -228,3 +231,42 @@ push.
    admin logged in, "reseed skipped", 0 rows. After: 73 / 62 / 140 /
    140 rows. Still to see on staging: tickets and served guests after
    his reload. This is also why the first local test "could not serve".
+
+## Winter look B (29 Nov, `84bca61`, page only)
+
+All in `v2/src/scene/WinterDecor.ts`, switched by
+`WorldScene.setWinterLook`; the snowfall switch is
+`WeatherEffects.setHolidayFlurry`.
+
+- **Snow:** the ground swaps to a drifted-snow picture, pavements turn
+  snow-grey, light snow falls the whole time the event is on (looks
+  only: guests and tips still follow the real weather; it stands down
+  when it rains or snows harder), snow caps on scenery roofs, street
+  trees, lamp posts and the garden fence, snow heaps on the lawn.
+- **Christmas:** pine garland with coloured bulbs along the
+  restaurant's roofline, garland + bulbs + red bands on every lamp
+  post, a decorated tree with presents and a snowman in the garden,
+  two wreaths beside the sign. Bulbs twinkle slowly.
+- **Rules that must stay** (each avoids a stall or a bad picture):
+  no lights are added (a changed light count rebuilds every shader;
+  the bulbs are unlit bright dots, which is why they glow at night);
+  the ground swaps one picture for another, never to "no picture";
+  nothing is built before the first switch-on; snow is a shade under
+  white because the page has no tone mapping and pure white burns out
+  in the sun; the blue self-light keeps snow moonlit instead of black
+  at night; the tree stands in the garden, not on the pavement, where
+  guests walk and litter lands.
+- **Checked on a local server** (fresh restaurant, PC): day and night
+  screenshots, close and zoomed out; switch on 68–71 ms (one new
+  shader program, the bulbs), switch off no long task; off brings the
+  green street back (grass picture, white colour, decorations and
+  snowfall hidden). tsc passes with old and new bindings.
+- **On staging** 29 Nov 15:12 UTC: staging-only commit `61e82d9`
+  (parents `84bca61` and `350bc29`), run 46277005786 passed, staging
+  serves `index-CsHZDlZE.js` (same name and size as the PowerShell
+  build), connects with no console error. Live still
+  `index-V96OYRGd.js`.
+- **Not checked:** on a phone; on a restaurant with more than one
+  floor (the roofline lights sit at the top of the ground floor); the
+  player's own roof, seen only zoomed far out, gets no snow; Andreas's
+  own eyes on staging.

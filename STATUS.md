@@ -81,13 +81,15 @@ security change). Andreas can delete it in Explorer, or just leave it.
    15 Dec–6 Jan UTC, Christmas snow, winter street look, serve 200
    guests → Winter Lodge theme kept for good). WIP: ON STAGING since
    29 Nov 09:20 UTC: server on `dunnin-staging`, page from the
-   staging-only commit `350bc29` (`main` + new bindings). `main` itself
-   is NOT pushed (they are on GitHub as parents of `350bc29`) and LIVE
-   is untouched. First try, 29 Nov 14:24 UTC, gave 3 points
-   (`docs/decisions/christmas-event.md`, "Feedback, 29 Nov"): #3 idle
-   staff FIXED on staging (`5b8b15e`, empty catalogs), #1 a 10–20 s
-   freeze NOT reproduced, #2 the look is poor → his pick below. His
-   steps: first point under "Waiting on Andreas".
+   staging-only commit `61e82d9` (`main` at `84bca61` + new bindings).
+   `main` itself is NOT pushed (its commits are on GitHub as parents of
+   `61e82d9`) and LIVE is untouched. First try, 29 Nov 14:24 UTC, gave
+   3 points (`docs/decisions/christmas-event.md`, "Feedback, 29 Nov"):
+   #3 idle staff FIXED on staging (`5b8b15e`, empty catalogs), #1 a
+   10–20 s freeze NOT reproduced, #2 poor look → he picked B (snow +
+   decorations), built in `84bca61` (`v2/src/scene/WinterDecor.ts`),
+   on staging, not yet seen by him. His steps: under "Waiting on
+   Andreas".
 2. [you: OK on screen for the live publish] (after #1) Live: tunnel,
    publish `dunnin`, bring the bindings to `main`
    (`git merge --ff-only <staging tip>`, then one NEW commit on top,
@@ -107,15 +109,17 @@ security change). Andreas can delete it in Explorer, or just leave it.
    `v2/src/ui/CommandDock.ts`).
 
 **Waiting on Andreas:**
-- **Winter look: A, B or C?** (`docs/decisions/christmas-event.md`,
-  "Feedback, 29 Nov": A = real snow look, B = A + Christmas
-  decorations [recommended], C = drop the street look.)
 - **Try the Christmas event on staging again** (about 10 minutes, PC):
   1. Open https://cozy-bistro.com/staging/cozy-bistro-3d/?env=staging
      and RELOAD it (Ctrl+F5), logged in as `dunnin`. Wait a minute:
      staff should start cooking (the page fills the recipe list).
   2. Dev tools → "⏹ Event test off", then "🎄 Event on 3 h". Does it
-     freeze again? Expect: white street, a Christmas card "0 / 200".
+     freeze again? Expect: a Christmas card "0 / 200" and the new
+     winter street: drifted snow, light snow falling, snow on roofs,
+     trees, lamps and fence, lights along your roofline and on the
+     lamp posts, a decorated tree and a snowman in the garden, two
+     wreaths by the sign. Look at it by day AND at night (a game day
+     is 12 minutes). Good enough, or what is still poor?
   3. Let the restaurant serve a few guests. Expect: the number on the
      card goes up by one per paid guest. (This is the one thing not
      yet seen end to end.)
@@ -145,7 +149,11 @@ security change). Andreas can delete it in Explorer, or just leave it.
 - Event switch froze Andreas's screen 10–20 s on staging (29 Nov
   14:24 UTC). Not reproduced: 6 ms and no stall on a local server with
   a restaurant; the staging log shows nothing heavy then, only a new
-  game day 7 s later. Open.
+  game day 7 s later. With the new winter look the switch takes 70 ms
+  locally. Open until he tries it again on staging.
+- Winter look, known limits: the player's own roof (seen only when
+  zoomed far out) has no snow; the roofline lights sit at the top of
+  the ground floor, also on taller restaurants (not looked at there).
 - Seen 23 Nov on PC, older than the wishes: the round tap badges (👋, 🥄,
   ♻, now ⚡/🎂) draw over the top bar when the camera puts a guest under
   it. Not fixed.
