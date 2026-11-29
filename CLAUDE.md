@@ -70,12 +70,11 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
 
 ## Decisions (do not undo casually)
 - **The guest tick's write-back must not undo what a helper saved
-  (2026-11-29):** `tick_guest_state` writes the row back from the copy
-  it read at its top (`..g`); a helper called in between
-  (`auto_place_next_course`) writes the same row. The order columns go
-  through `guest_tick_rules::order_to_write_back` (tested). Rejected:
-  re-reading the whole row (a wider change to who decides each field).
-  Still open: `reserved_dish_tiers` (`docs/decisions/vanishing-plates.md`).
+  (2026-11-29):** `tick_guest_state` writes the row back from its older
+  copy (`..g`); `auto_place_next_course` writes the same row in between.
+  The order columns go through `guest_tick_rules::order_to_write_back`
+  (tested). Rejected: re-reading the whole row (a wider change). Still
+  open: `reserved_dish_tiers`, `docs/decisions/vanishing-plates.md`.
 - **Money rules are pure functions with tests (guest wishes, 2026-11-23):**
   `wish_rules.rs` decides and returns "what to write"; `restaurant_sim.rs`
   only reads rows and applies it. The $60-a-game-day ceiling comes from
