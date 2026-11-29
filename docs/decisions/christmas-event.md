@@ -192,7 +192,39 @@ push.
    Afterwards check `spacetime logs --server cozybox dunnin-staging`
    and `SELECT * FROM holiday_progress` show his count.
 2. Andreas's OK on screen, then live: publish `dunnin`, bring the
-   bindings to `main` (`git merge --ff-only bdfeef8`, then one new
+   bindings to `main` (`git merge --ff-only <staging tip, now 350bc29>`, then one new
    commit on top: Pages deploys a commit only once), `git push origin
    main main:staging` in one go, check both `index-*.js` names. Event
    stays off until 15 Dec.
+
+## Feedback, 29 Nov (Andreas's first try on staging, 14:24 UTC)
+
+1. **"Event on 3 h" froze the screen 10–20 s.** NOT reproduced, cause
+   unknown. Measured on a local server with a restaurant: the switch
+   takes 6 ms, no long task, no new shader program. Staging log at
+   14:24:22 shows only the switch; a new game day started at 14:24:29.
+   Ruled out: the server, a shader rebuild of the snow ground (on the
+   login scene and on a small restaurant). Not ruled out: his bigger
+   restaurant (9 staff, furniture), the day change. Next: he presses it
+   again on staging and says whether it repeats.
+2. **The look is poor.** True: the street was a flat white sheet, and
+   the weather was "festival" then "cloudy", so no snow fell at all
+   (Christmas snow only comes when the weather roll picks it). Choices:
+   - **A. Real snow look** (about half a session): shaded snow ground
+     instead of flat white, snow on roofs, fences, lamps and trees,
+     light snowfall the whole time the event is on. No new models.
+   - **B. A + Christmas decorations** [recommended] (1 to 1.5
+     sessions): string lights on the restaurant and street lamps that
+     glow at night, a decorated tree by the door, a wreath, a snowman;
+     built from simple shapes in code.
+   - **C. Drop the street look**, keep snowfall and the card (an hour).
+3. **Staff idle.** Cause: `recipe_meta`, `ingredient_cost`,
+   `furniture_cost`, `furniture_meta` were all empty on staging, so the
+   server could not build an order ("ticketless 120s — kitchen can't
+   serve" in the log). Not caused by the event. The page's catalog seed
+   decided before the login was known and trusted one browser marker
+   for every database. Fixed in `5b8b15e` (`Engine.tickCatalogSeed`),
+   on staging as `350bc29` (page `index-DiIJ62Ba.js`). Local before:
+   admin logged in, "reseed skipped", 0 rows. After: 73 / 62 / 140 /
+   140 rows. Still to see on staging: tickets and served guests after
+   his reload. This is also why the first local test "could not serve".

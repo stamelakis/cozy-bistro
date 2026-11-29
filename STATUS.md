@@ -81,14 +81,17 @@ security change). Andreas can delete it in Explorer, or just leave it.
    15 Dec–6 Jan UTC, Christmas snow, winter street look, serve 200
    guests → Winter Lodge theme kept for good). WIP: ON STAGING since
    29 Nov 09:20 UTC: server on `dunnin-staging`, page from the
-   staging-only commit `bdfeef8` (`main` + new bindings). `main` itself
-   is NOT pushed (5 commits ahead of origin; they are on GitHub as
-   parents of `bdfeef8`) and LIVE is untouched. His test steps: first
-   point under "Waiting on Andreas".
+   staging-only commit `350bc29` (`main` + new bindings). `main` itself
+   is NOT pushed (they are on GitHub as parents of `350bc29`) and LIVE
+   is untouched. First try, 29 Nov 14:24 UTC, gave 3 points
+   (`docs/decisions/christmas-event.md`, "Feedback, 29 Nov"): #3 idle
+   staff FIXED on staging (`5b8b15e`, empty catalogs), #1 a 10–20 s
+   freeze NOT reproduced, #2 the look is poor → his pick below. His
+   steps: first point under "Waiting on Andreas".
 2. [you: OK on screen for the live publish] (after #1) Live: tunnel,
    publish `dunnin`, bring the bindings to `main`
-   (`git merge --ff-only bdfeef8`, then one NEW commit on top, because
-   Pages deploys a commit only once), `git push origin main
+   (`git merge --ff-only <staging tip>`, then one NEW commit on top,
+   because Pages deploys a commit only once), `git push origin main
    main:staging` in one go, check both `index-*.js` names. Event stays
    off until 15 Dec. Target: by 12 Dec. Then a look on 15 Dec that it
    switched on by itself, and on 7 Jan that it ended. Done when: the
@@ -104,11 +107,15 @@ security change). Andreas can delete it in Explorer, or just leave it.
    `v2/src/ui/CommandDock.ts`).
 
 **Waiting on Andreas:**
-- **Try the Christmas event on staging** (about 10 minutes, PC):
+- **Winter look: A, B or C?** (`docs/decisions/christmas-event.md`,
+  "Feedback, 29 Nov": A = real snow look, B = A + Christmas
+  decorations [recommended], C = drop the street look.)
+- **Try the Christmas event on staging again** (about 10 minutes, PC):
   1. Open https://cozy-bistro.com/staging/cozy-bistro-3d/?env=staging
-     and log in as `dunnin` (red STAGING badge on top).
-  2. Dev tools → "🎄 Event on 3 h". Expect: snowy street, a Christmas
-     card in the sidebar with "0 / 200".
+     and RELOAD it (Ctrl+F5), logged in as `dunnin`. Wait a minute:
+     staff should start cooking (the page fills the recipe list).
+  2. Dev tools → "⏹ Event test off", then "🎄 Event on 3 h". Does it
+     freeze again? Expect: white street, a Christmas card "0 / 200".
   3. Let the restaurant serve a few guests. Expect: the number on the
      card goes up by one per paid guest. (This is the one thing not
      yet seen end to end.)
@@ -129,13 +136,16 @@ security change). Andreas can delete it in Explorer, or just leave it.
   shows a real error screen; ask him to retry and screenshot it.
 
 **Known problems:**
-- Staging's furniture price list is empty: a visitor's page tries to fill
-  it and the server refuses ("Furniture cost catalog changes are
-  admin-only", hundreds of console errors on a first visit). The page
-  fills it by itself the next time `dunnin` is logged in on staging while
-  it loads (`Engine.ts`, catalog reseed). Until then buying furniture on
-  staging may fail. LIVE has the furniture list; a first visit there shows
-  4 "Recipe catalog changes are admin-only" errors, not looked into.
+- Staging's catalogs (recipes, ingredients, furniture) were ALL empty
+  until 29 Nov; fix `5b8b15e` is on staging: they fill when `dunnin`
+  next loads the staging page (not yet seen there, only on a local
+  server). LIVE has them. The fix also stops visitors' pages from
+  trying to fill them ("admin-only" console errors); on live that
+  arrives with the event's page.
+- Event switch froze Andreas's screen 10–20 s on staging (29 Nov
+  14:24 UTC). Not reproduced: 6 ms and no stall on a local server with
+  a restaurant; the staging log shows nothing heavy then, only a new
+  game day 7 s later. Open.
 - Seen 23 Nov on PC, older than the wishes: the round tap badges (👋, 🥄,
   ♻, now ⚡/🎂) draw over the top bar when the camera puts a guest under
   it. Not fixed.
