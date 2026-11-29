@@ -90,7 +90,15 @@ security change). Andreas can delete it in Explorer, or just leave it.
    decorations), built in `84bca61` (`v2/src/scene/WinterDecor.ts`),
    on staging, not yet seen by him. His steps: under "Waiting on
    Andreas".
-2. [you: OK on screen for the live publish] (after #1) Live: tunnel,
+2. [you: approve] Fix "leftover guests eat free and are not counted"
+   (first point under Known problems). Server change in the guest tick
+   (`restaurant_sim.rs`, the row write-back at the end of
+   `tick_guest_state` must keep an order that `auto_place_next_course`
+   just saved), as a small pure rule with a test, published to staging
+   first. Done when: `npm run test:server` has a test that fails
+   without the fix, and on a local server a guest who sat down while
+   the recipe list was empty pays and is counted once it is filled.
+3. [you: OK on screen for the live publish] (after #1) Live: tunnel,
    publish `dunnin`, bring the bindings to `main`
    (`git merge --ff-only <staging tip>`, then one NEW commit on top,
    because Pages deploys a commit only once), `git push origin main
@@ -98,13 +106,13 @@ security change). Andreas can delete it in Explorer, or just leave it.
    off until 15 Dec. Target: by 12 Dec. Then a look on 15 Dec that it
    switched on by itself, and on 7 Jan that it ended. Done when: the
    "Done when" line in the decision page.
-3. [auto] Prep: on or after 2 Dec, read-only on the box: the tester
+4. [auto] Prep: on or after 2 Dec, read-only on the box: the tester
    feedback rows on live (the table behind Dev tools → 💬 FEEDBACK INBOX,
    SELECT only), who signed up and played, and a disk-growth reading
    with players. Write a short summary with 2–3 proposed tweaks into
    `docs/decisions/tester-feedback.md`. Changes no code, sends nothing.
    Done when: "Waiting on Andreas" asks "Feedback tweaks: A, B or C?".
-4. [you: tester feedback] (after #3) Pick which tweaks to make to the
+5. [you: tester feedback] (after #4) Pick which tweaks to make to the
    command bar, manual litter and staffing gates (one-liners in
    `v2/src/ui/CommandDock.ts`).
 
@@ -121,8 +129,9 @@ security change). Andreas can delete it in Explorer, or just leave it.
      wreaths by the sign. Look at it by day AND at night (a game day
      is 12 minutes). Good enough, or what is still poor?
   3. Let the restaurant serve a few guests. Expect: the number on the
-     card goes up by one per paid guest. (This is the one thing not
-     yet seen end to end.)
+     card goes up by one when a guest LEAVES after paying (a guest
+     eats 2 dishes, so two plates = one point, about a minute later).
+     Seen working 29 Nov 15:45–15:49 UTC: 10 paid visits, card at 10.
   4. Dev tools → "🔢 My guests → 195", serve 5 more. Expect: a banner,
      and Winter Lodge free to pick in Decor.
   5. Switch the event off in Dev tools and reload. Expect: normal
@@ -140,10 +149,20 @@ security change). Andreas can delete it in Explorer, or just leave it.
   shows a real error screen; ask him to retry and screenshot it.
 
 **Known problems:**
+- Leftover guests eat free and are not counted (found 29 Nov, older
+  than the event, NOT fixed): a guest who sits down while the server
+  cannot build an order (empty recipe list or empty menu) gets one
+  dish once it can, pays nothing, and is missing from Served, the
+  rating and the event card. Cause: `tick_guest_state` writes the
+  guest row back from its older copy and wipes the order that
+  `auto_place_next_course` saved a moment before (it rebuilds it every
+  tick: 417 log lines in 4 minutes). On staging it hit the 7 guests
+  seated at 15:44 UTC when the recipe list arrived. Rare on live (the
+  lists are full there). Detail: decision page, "Counter question".
 - Staging's catalogs (recipes, ingredients, furniture) were ALL empty
-  until 29 Nov; fix `5b8b15e` is on staging: they fill when `dunnin`
-  next loads the staging page (not yet seen there, only on a local
-  server). LIVE has them. The fix also stops visitors' pages from
+  until 29 Nov; fix `5b8b15e` filled them at 15:44:20 UTC when
+  `dunnin` reloaded the staging page, and staff cook since. LIVE has
+  them. The fix also stops visitors' pages from
   trying to fill them ("admin-only" console errors); on live that
   arrives with the event's page.
 - Event switch froze Andreas's screen 10–20 s on staging (29 Nov

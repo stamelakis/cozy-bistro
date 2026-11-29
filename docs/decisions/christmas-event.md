@@ -270,3 +270,30 @@ All in `v2/src/scene/WinterDecor.ts`, switched by
   floor (the roofline lights sit at the top of the ground floor); the
   player's own roof, seen only zoomed far out, gets no snow; Andreas's
   own eyes on staging.
+
+## Counter question (29 Nov, about 15:48 UTC)
+
+Andreas: "the counter doesn't go up after every customer I serve, I
+only got 1 point but served several". Read-only look at staging:
+
+- **The counter is right.** Since the switch-on the server finished 10
+  paid visits (`accumulate_pending_visit_rollup` lines, 15:45–15:49
+  UTC) and `holiday_progress.guests` is 10. A point comes when a guest
+  LEAVES after the last dish, not per plate; guests here order 2
+  dishes, so two plates are one point about a minute later. This is
+  the first end-to-end sight of the counting.
+- **But 7 guests were not counted anywhere**, and that is a real,
+  older bug. Guests 4362–4368 were seated while the recipe list was
+  still empty. When it arrived (15:44:20, his reload, fix `5b8b15e`
+  seen working on staging) the server built their order and a ticket,
+  they got one dish, then left: no payment, no Served, no rating, no
+  event point. Cause in `restaurant_sim.rs`: `tick_guest_state` reads
+  the guest row, `auto_place_next_course` saves the order on the row,
+  and the tick then writes the row back from its older copy (`..g`),
+  wiping the order. With no order the meal has no price and the visit
+  roll-up skips the guest (`course_count == 0`). The log shows the
+  order being rebuilt every tick ("built server-side order", 417 lines
+  in 4 minutes).
+- Not fixed yet: it changes the guest tick (who pays), so it waits for
+  his OK (STATUS Next #2). It only hits guests who sit down while the
+  server cannot build an order, which on live needs an empty menu.
