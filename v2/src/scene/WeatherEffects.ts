@@ -114,13 +114,31 @@ export class WeatherEffects {
     this.current = id;
     if (this.rain)        this.rain.visible        = (id === "rainy");
     if (this.heavyRain)   this.heavyRain.visible   = (id === "heavy-rain");
-    if (this.snow)        this.snow.visible        = (id === "cold");
+    if (this.snow)        this.snow.visible        = (id === "cold") || this.flurryShows();
     // "holiday-snow" (Christmas snow, holiday event) reuses the heavy snow.
     if (this.heavySnow)   this.heavySnow.visible   = (id === "snowy" || id === "holiday-snow");
     if (this.confetti)    this.confetti.visible    = (id === "festival");
     this.rollWind(id);
     // Cloud-shadow visibility is set per-frame in update() because we
     // also lerp the opacity into / out of the overcast set.
+  }
+
+  /** Holiday event: light snow falls the whole time the event is on,
+   * whatever the weather roll says. Looks only: the guest and tip
+   * numbers still come from the real weather. */
+  private holidayFlurry = false;
+
+  setHolidayFlurry(on: boolean): void {
+    if (this.holidayFlurry === on) return;
+    this.holidayFlurry = on;
+    if (this.snow) this.snow.visible = (this.current === "cold") || this.flurryShows();
+  }
+
+  /** The flurry stands down when it rains or already snows harder. */
+  private flurryShows(): boolean {
+    if (!this.holidayFlurry) return false;
+    const c = this.current;
+    return c !== "rainy" && c !== "heavy-rain" && c !== "snowy" && c !== "holiday-snow";
   }
 
   /** Pick a random wind direction + strength for the current weather.
@@ -184,6 +202,8 @@ export class WeatherEffects {
       case "holiday-snow": this.updateHeavySnow(dt, cameraPos); break;
       case "festival":   this.updateConfetti(dt, cameraPos);  break;
     }
+    // "cold" already moved the light snow in the switch above.
+    if (this.current !== "cold" && this.flurryShows()) this.updateSnow(dt, cameraPos);
     this.updateCloudShadows(dt, cameraPos);
   }
 

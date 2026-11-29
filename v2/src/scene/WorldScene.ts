@@ -9,6 +9,7 @@ import { CharacterAnimator, type AnimatedCharacter, type CharacterAction, type S
 import { sharedRiggedLoader, riggedStaffModel } from "./RiggedCharacter";
 import { fitFurniture, snapToAdjacentWall } from "../assets/fitFurniture";
 import { WeatherEffects, type WeatherKind } from "./WeatherEffects";
+import { WinterDecor, type WinterDecorSpec } from "./WinterDecor";
 import { TextureService } from "./TextureService";
 import { buildPerimeterWallSegments } from "./wallBuilder";
 import { buildStaircaseFlight, buildBrokenStairwell, buildSupplyCounterMesh } from "./interiorPieces";
@@ -1861,30 +1862,56 @@ export class WorldScene {
   }
 
   // === Holiday event winter look (Christmas 2026) ===
-  // Snow-covered ground, grass + wildflowers hidden under the snow,
-  // snow-dusted tree canopies. Engine calls setWinterLook() every HUD
+  // Snow-covered ground with soft drifts, grass + wildflowers hidden
+  // under the snow, snow-dusted tree canopies and pavements, light snow
+  // falling, plus everything in WinterDecor (snow caps, string lights,
+  // tree, wreaths, snowman). Engine calls setWinterLook() every HUD
   // tick with "is the holiday event on"; idempotent, so it costs nothing
   // between changes. Rules + dates: spacetime/src/holiday_rules.rs.
   private winterGround?: { mat: THREE.MeshStandardMaterial; map: THREE.Texture };
+  private winterSnowMap?: THREE.Texture;
   private winterHidden: THREE.Object3D[] = [];
-  private winterCanopies: { mat: THREE.MeshStandardMaterial; base: number }[] = [];
+  /** Materials that turn whiter in winter: `t` = how far toward `to`
+   * (default: 40% of the way to snow white). */
+  private winterCanopies: { mat: THREE.MeshStandardMaterial; base: number; t?: number; to?: number }[] = [];
   private winterOn = false;
+  private winterDecor?: WinterDecor;
+  /** Filled while the street is built; WinterDecor reads it on first use. */
+  private winterSpec: WinterDecorSpec = { lamps: [], roofs: [], trees: [] };
 
   setWinterLook(on: boolean): void {
     if (this.winterOn === on) return;
     this.winterOn = on;
     const g = this.winterGround;
     if (g) {
-      g.mat.map = on ? null : g.map;
-      g.mat.color.setHex(0xffffff);
-      // A little self-light keeps the snow white under the warm sun.
-      g.mat.emissive.setHex(on ? 0x2c323c : 0x000000);
-      g.mat.needsUpdate = true;
+      if (on && !this.winterSnowMap) {
+        const snow = WorldScene.makeSnowTexture();
+        snow.wrapS = THREE.RepeatWrapping;
+        snow.wrapT = THREE.RepeatWrapping;
+        snow.repeat.copy(g.map.repeat);
+        this.winterSnowMap = snow;
+      }
+      // Swap one picture for another and leave the material otherwise
+      // alone: a material that gains or loses its picture makes the
+      // graphics card build a new shader, which can stall the page.
+      g.mat.map = on && this.winterSnowMap ? this.winterSnowMap : g.map;
+      // A shade under white on purpose: there is no tone mapping, so
+      // white snow in the sun burns out and the drifts disappear.
+      // The blue self-light is for the night: without it the snow goes
+      // black after dark instead of moonlit.
+      g.mat.color.setHex(on ? 0xc9d3df : 0xffffff);
+      g.mat.emissive.setHex(on ? 0x151d2a : 0x000000);
     }
     for (const o of this.winterHidden) o.visible = !on;
     for (const c of this.winterCanopies) {
-      c.mat.color.setHex(on ? mixColors(c.base, 0xe8eef2, 0.4) : c.base);
+      c.mat.color.setHex(on ? mixColors(c.base, c.to ?? 0xe8eef2, c.t ?? 0.4) : c.base);
     }
+    if (on && !this.winterDecor) {
+      this.winterSpec.lamps = this.streetLampPositions;
+      this.winterDecor = new WinterDecor(this.worldRoot, this.threeScene, () => this.winterSpec);
+    }
+    this.winterDecor?.setOn(on);
+    this.weatherEffects?.setHolidayFlurry(on);
   }
 
   isWinterLook(): boolean { return this.winterOn; }
@@ -1893,6 +1920,63 @@ export class WorldScene {
    * tracks the player's view across long sessions. */
   updateWeather(dt: number, cameraPos: THREE.Vector3): void {
     this.weatherEffects?.update(dt, cameraPos);
+    this.winterDecor?.update(dt);
+  }
+
+  /** Snow for the ground: near-white with soft blue-grey hollows and
+   * brighter crests, so the lawn reads as drifted snow and not as a
+   * blank sheet. Tiles without a seam (every blob is drawn wrapped),
+   * same size and filtering as the grass picture it stands in for. */
+  private static makeSnowTexture(): THREE.CanvasTexture {
+    const sz = 512;
+    const canvas = document.createElement("canvas");
+    canvas.width = sz;
+    canvas.height = sz;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#e9eff5";
+    ctx.fillRect(0, 0, sz, sz);
+    const blob = (cx: number, cy: number, r: number, rgb: string, a: number): void => {
+      for (const dx of [-sz, 0, sz]) {
+        for (const dy of [-sz, 0, sz]) {
+          const grad = ctx.createRadialGradient(cx + dx, cy + dy, 0, cx + dx, cy + dy, r);
+          grad.addColorStop(0, `rgba(${rgb}, ${a})`);
+          grad.addColorStop(1, `rgba(${rgb}, 0)`);
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, sz, sz);
+        }
+      }
+    };
+    // Hollows (cool shadow) and crests (bright), large and soft.
+    for (let i = 0; i < 26; i += 1) {
+      blob(Math.random() * sz, Math.random() * sz, 50 + Math.random() * 90, "150, 172, 200", 0.34);
+    }
+    for (let i = 0; i < 30; i += 1) {
+      blob(Math.random() * sz, Math.random() * sz, 30 + Math.random() * 70, "255, 255, 255", 0.6);
+    }
+    // Wind ripples: short, faint, all leaning the same way.
+    ctx.lineCap = "round";
+    for (let i = 0; i < 90; i += 1) {
+      const cx = Math.random() * sz;
+      const cy = Math.random() * sz;
+      const len = 14 + Math.random() * 26;
+      ctx.strokeStyle = Math.random() < 0.5 ? "rgba(160, 180, 205, 0.22)" : "rgba(255, 255, 255, 0.5)";
+      ctx.lineWidth = 1 + Math.random() * 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + len, cy + len * 0.25);
+      ctx.stroke();
+    }
+    // Sparkle.
+    for (let i = 0; i < 260; i += 1) {
+      ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.fillRect(Math.random() * sz, Math.random() * sz, 1.4, 1.4);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = true;
+    tex.anisotropy = 8;
+    return tex;
   }
 
   /** Exposed so the DecorPanel can swap colors when the player picks a
@@ -2912,6 +2996,7 @@ export class WorldScene {
   private makeCityAvenue(orientation: "ew" | "ns", offset: number, length = 260, alongCenter = 0): void {
     const STRIP_LEN = length;
     const pavementMat = new THREE.MeshStandardMaterial({ color: 0xb2a692, roughness: 0.9 });
+    this.winterCanopies.push({ mat: pavementMat, base: 0xb2a692, t: 1, to: 0xbcc6d2 });
     const roadMat = new THREE.MeshStandardMaterial({ color: 0x3a3a3c, roughness: 0.95 });
     const curbMat = new THREE.MeshStandardMaterial({ color: 0x807468, roughness: 0.9 });
     const laneMat = new THREE.MeshStandardMaterial({
@@ -3457,6 +3542,8 @@ export class WorldScene {
     for (const plan of placedHouses) {
       const { x, z, size, storeys, rotY, wallColor, roofColor, doorColor, isShop, shopName } = plan;
       const wallH = storeys * 2.8;
+      // Holiday event: roof snow goes on top of the mansard (WinterDecor).
+      this.winterSpec.roofs.push({ x, z, size, rotY, topY: wallH + 0.12 + 0.7 });
       // Walls — single big box, per-house wallColor via vertex colour.
       pushBox(wallsBucket, size, wallH, size,
         0, wallH / 2, 0,
@@ -3917,6 +4004,10 @@ export class WorldScene {
       trunks.setMatrixAt(i, tmp.matrix);
     });
     this.threeScene.add(trunks);
+    // Holiday event: where the snow caps go (WinterDecor).
+    this.winterSpec.trees = plans.map((p) => ({
+      x: p.x, z: p.z, baseY: p.trunkH - 0.15, r: p.canopyR, h: p.canopyH,
+    }));
     for (let pi = 0; pi < canopyMats.length; pi += 1) {
       const bucket = buckets[pi];
       if (bucket.length === 0) continue;
@@ -3985,6 +4076,7 @@ export class WorldScene {
     // of the player's plot.
     const STRIP_WIDTH = 260;
     const pavementMat = new THREE.MeshStandardMaterial({ color: 0xb2a692, roughness: 0.9 });
+    this.winterCanopies.push({ mat: pavementMat, base: 0xb2a692, t: 1, to: 0xbcc6d2 });
     const roadMat = new THREE.MeshStandardMaterial({ color: 0x3a3a3c, roughness: 0.95 });
     const curbMat = new THREE.MeshStandardMaterial({ color: 0x807468, roughness: 0.9 });
     const laneMat = new THREE.MeshStandardMaterial({
