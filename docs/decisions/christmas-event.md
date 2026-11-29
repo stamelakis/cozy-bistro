@@ -166,16 +166,33 @@ push.
   local test restaurant could not serve). Covered by the rule tests;
   check it on staging with a real restaurant.
 
+**On staging, 29 Nov 09:18–09:21 UTC:**
+- `npm run test:server` again before publishing: 49 pass.
+- Published to `dunnin-staging`: the server log says "Creating table
+  `holiday_progress`", "Creating table `holiday_test`", "Database
+  updated"; `dunnin` is still there, both new tables are empty.
+- Bindings regenerated (7 files, +117 lines) and committed ONLY to the
+  staging branch as `bdfeef8` (parent: `main` at `4bbc610`), made with
+  a temporary git index + `git commit-tree`, pushed with
+  `git push origin bdfeef8:refs/heads/staging`. The regenerated files
+  were then removed from the working folder; `main` is unchanged and
+  not pushed.
+- Deploy run 46246795129 passed. Staging now serves `index-BQ1Mq3U5.js`
+  (was `index-D9U10v1T.js`), the same name as the PowerShell build on
+  the PC, and it contains `holiday_progress` and `admin_holiday_test`.
+  Live still serves `index-V96OYRGd.js`, without the holiday tables.
+- In a browser: STAGING badge, login screen, "[SpacetimeDB] connected",
+  no "Tried to read 65536" error. Only the known furniture-list errors.
+- Staging has one restaurant with 3 staff, so guests can be served.
+- NOT done here: logging in and switching the event on (needs
+  `dunnin`'s login), so the on-screen flow on staging is Andreas's.
+
 **Left to do:**
-1. Staging: SSH tunnel, `spacetime publish --server cozybox -p .
-   dunnin-staging --yes`, regenerate the bindings, and push a
-   staging-only commit with them (built on top of `main` without
-   switching branches, e.g. a temporary git index + `git commit-tree`,
-   then `git push origin <commit>:refs/heads/staging`). Never commit
-   the new bindings to `main` before the live publish.
-2. On staging: switch the event on (Dev tools), check the server log
-   shows the counting, and have Andreas serve guests with a real
-   restaurant.
-3. Andreas's OK on screen, then live: publish `dunnin`, commit the new
-   bindings to `main`, `git push origin main main:staging` in one go,
-   check both `index-*.js` names. Event stays off until 15 Dec.
+1. Andreas on staging: the 5 steps in STATUS.md "Waiting on Andreas".
+   Afterwards check `spacetime logs --server cozybox dunnin-staging`
+   and `SELECT * FROM holiday_progress` show his count.
+2. Andreas's OK on screen, then live: publish `dunnin`, bring the
+   bindings to `main` (`git merge --ff-only bdfeef8`, then one new
+   commit on top: Pages deploys a commit only once), `git push origin
+   main main:staging` in one go, check both `index-*.js` names. Event
+   stays off until 15 Dec.

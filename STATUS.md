@@ -76,26 +76,48 @@ security change). Andreas can delete it in Explorer, or just leave it.
   `/var/log/cozybistro-nightly.log` says "removed N old log piece(s)".
 
 **Next:**
-1. [auto] Christmas (holiday) event, SMALL version. Plan approved by
-   Andreas 29 Nov (choices 1a 2a 3a): `docs/decisions/christmas-event.md`.
-   15 Dec–6 Jan UTC, Christmas snow weather, winter street look, serve
-   200 guests → Winter Lodge theme kept for good. WIP: BUILT AND TESTED
-   LOCALLY on 29 Nov (commits `954d3bd` `bb7a34d` `abc2047`, not pushed;
-   49 rule tests pass). Next: publish to dunnin-staging + staging-only
-   bindings commit, then Andreas tries it there — steps in that page,
-   "Build log → Left to do". Done when: the "Done when" line in that page.
-   The LIVE publish still needs his OK on screen (that step is not auto).
-2. [auto] Prep: on or after 2 Dec, read-only on the box: the tester
+1. [you: try the Christmas event on staging] Christmas (holiday) event,
+   SMALL version (plan 1a 2a 3a, `docs/decisions/christmas-event.md`:
+   15 Dec–6 Jan UTC, Christmas snow, winter street look, serve 200
+   guests → Winter Lodge theme kept for good). WIP: ON STAGING since
+   29 Nov 09:20 UTC: server on `dunnin-staging`, page from the
+   staging-only commit `bdfeef8` (`main` + new bindings). `main` itself
+   is NOT pushed (5 commits ahead of origin; they are on GitHub as
+   parents of `bdfeef8`) and LIVE is untouched. His test steps: first
+   point under "Waiting on Andreas".
+2. [you: OK on screen for the live publish] (after #1) Live: tunnel,
+   publish `dunnin`, bring the bindings to `main`
+   (`git merge --ff-only bdfeef8`, then one NEW commit on top, because
+   Pages deploys a commit only once), `git push origin main
+   main:staging` in one go, check both `index-*.js` names. Event stays
+   off until 15 Dec. Target: by 12 Dec. Then a look on 15 Dec that it
+   switched on by itself, and on 7 Jan that it ended. Done when: the
+   "Done when" line in the decision page.
+3. [auto] Prep: on or after 2 Dec, read-only on the box: the tester
    feedback rows on live (the table behind Dev tools → 💬 FEEDBACK INBOX,
    SELECT only), who signed up and played, and a disk-growth reading
    with players. Write a short summary with 2–3 proposed tweaks into
    `docs/decisions/tester-feedback.md`. Changes no code, sends nothing.
    Done when: "Waiting on Andreas" asks "Feedback tweaks: A, B or C?".
-3. [you: tester feedback] (after #2) Pick which tweaks to make to the
+4. [you: tester feedback] (after #3) Pick which tweaks to make to the
    command bar, manual litter and staffing gates (one-liners in
    `v2/src/ui/CommandDock.ts`).
 
 **Waiting on Andreas:**
+- **Try the Christmas event on staging** (about 10 minutes, PC):
+  1. Open https://cozy-bistro.com/staging/cozy-bistro-3d/?env=staging
+     and log in as `dunnin` (red STAGING badge on top).
+  2. Dev tools → "🎄 Event on 3 h". Expect: snowy street, a Christmas
+     card in the sidebar with "0 / 200".
+  3. Let the restaurant serve a few guests. Expect: the number on the
+     card goes up by one per paid guest. (This is the one thing not
+     yet seen end to end.)
+  4. Dev tools → "🔢 My guests → 195", serve 5 more. Expect: a banner,
+     and Winter Lodge free to pick in Decor.
+  5. Switch the event off in Dev tools and reload. Expect: normal
+     street, Winter Lodge still yours.
+  Report: "όλα οκ", or the step number that looked wrong (a screenshot
+  helps). After that comes the question "live now?".
 - Other projects, his call: (a) the live `/opt/offsite-push.sh` is newer than
   its copies in the TakeaSeat repo (`server/offsite-push.sh`) and the
   education repo (`ops/offsite-push.sh`); neither copy has the webstudio and
