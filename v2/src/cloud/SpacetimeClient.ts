@@ -4362,6 +4362,31 @@ export class SpacetimeClient {
     return null;
   }
 
+  /** "host/database" — tells live, staging and a local server apart in
+   * browser storage (they can share one origin). */
+  getDatabaseKey(): string {
+    return `${this.cfg.host}/${this.cfg.moduleName}`;
+  }
+
+  /** True when the server is missing a catalog its simulation needs
+   * (recipes, ingredient prices, furniture prices or furniture stats).
+   * Only an admin's page can fill them: Engine.tickCatalogSeed. False
+   * while not connected, so nobody seeds on a guess. */
+  isServerCatalogEmpty(): boolean {
+    if (!this.conn) return false;
+    try {
+      const db = this.conn.db;
+      const empty = (t: { iter(): Iterable<unknown> }): boolean => {
+        for (const _row of t.iter()) return false;
+        return true;
+      };
+      return empty(db.recipe_meta) || empty(db.ingredient_cost)
+        || empty(db.furniture_cost) || empty(db.furniture_meta);
+    } catch {
+      return false;
+    }
+  }
+
   /** Call sign_up. Resolves on success, rejects with the reducer's
    * error string (e.g. "Username already taken"). `rememberMe`
    * controls whether the identity token is stored in localStorage

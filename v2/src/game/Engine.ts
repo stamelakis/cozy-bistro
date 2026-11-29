@@ -1753,122 +1753,11 @@ export class Engine {
       // (client stays the source of truth in foreground); cloud row
       // gives visit mode + leaderboard access to the live roster.
       this.game.staff.cloud = this.cloud;
-      // Energy audit (D) — skip catalog reseed if we already did one
-      // recently.  Catalog data (recipe_ingredients, recipe_meta,
-      // customer_archetype, ingredient_cost) is essentially static —
-      // it only changes when a build ships a new game data file.
-      // Resetting on every connect (~190 reducer calls) was burning
-      // energy for no real benefit.  24-hour TTL gives us a daily
-      // re-seed window that catches any catalog edits the player
-      // hasn't reloaded for, without paying the cost per session.
-      //
-      // The per-restaurant recipe_level mirror is gated separately
-      // since it's owner-specific state — H.43 reconciles those on
-      // every connect via the drain path, not via this seed loop.
-      const LAST_CATALOG_SEED_KEY = "cozy-bistro.last-catalog-seed.v4"; // v4: + furniture_meta (server-side appeal/aggregates)
-      const CATALOG_SEED_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
-      // Every setter below is admin-gated server-side, so a non-admin's seed
-      // is rejected and the catalog stays empty.  Record WHO seeded: an admin
-      // seed marks "<ts>" (the real, accepted one); a non-admin attempt marks
-      // "na:<ts>".  Without this split, a non-admin's rejected seed used to
-      // mark "done", so when the SAME account was later granted admin the
-      // reseed was skipped and the server catalog stayed empty forever — the
-      // staging "kitchen idle / recipe_meta = 0" bug.  (Old plain "<ts>"
-      // markers read as admin-seeded, which is correct for already-seeded prod.)
-      const acctIsAdmin = this.cloud.getCurrentAccount()?.isAdmin ?? false;
-      const lastSeedRaw = localStorage.getItem(LAST_CATALOG_SEED_KEY) ?? "";
-      const seededByAdmin = lastSeedRaw !== "" && !lastSeedRaw.startsWith("na:");
-      const lastSeed = lastSeedRaw ? parseInt(lastSeedRaw.replace(/^na:/, ""), 10) : 0;
-      const seedAgeMs = Date.now() - lastSeed;
-      // Reseed when never seeded, stale, OR the prior mark was only a non-admin
-      // attempt and we're admin now (so the catalog can finally land).
-      const needsCatalogReseed =
-        !lastSeed || seedAgeMs > CATALOG_SEED_TTL_MS || (!seededByAdmin && acctIsAdmin);
-      if (needsCatalogReseed) {
-        console.log("[Engine] catalog reseed (lastSeed:",
-          lastSeed ? `${Math.round(seedAgeMs / 1000 / 60 / 60)}h ago${seededByAdmin ? "" : ", non-admin"}` : "never",
-          acctIsAdmin ? ")" : "— NOT admin, server will reject )");
-        // H.37 + H.40 + H.53 — seed recipe_ingredients + recipe_meta
-        // (the per-recipe static catalog data).  Server's
-        // auto_place_next_course + build_server_order read these.
-        void Promise.all([
-          import("../data/recipes"),
-          import("../systems/CookingSystem"),
-        ]).then(([{ recipes }, { getRecipeLuxuryTier }]) => {
-          for (const r of recipes) {
-            this.cloud.setRecipeIngredients(r.id, r.ingredients);
-            const appliance = r.category === "drink"
-              ? "bar"
-              : (r.appliances?.[0] ?? r.stationNeeded ?? "stove");
-            this.cloud.setRecipeMeta({
-              recipeId: r.id,
-              // ×1.5 mirrors Game.COOK_TIME_GLOBAL_MULT (private there,
-              // so the factor is duplicated here). Keeps server-spawned
-              // background-guest cook times in step with the foreground
-              // place_order path that already routes through that mult.
-              baseCookSecondsMs: Math.round((r.preparationTimeSeconds ?? 5) * 1.5 * 1000),
-              appliance,
-              // Phase 9.56 — send the RECOMPUTED L1 base (tier base profit
-              // + ingredient), not the static catalog sellPrice, so the
-              // server's offline pricing tracks the new tier scaling.
-              sellPriceCents: Math.round(this.game.getBaseSellPrice(r) * 100),
-              satisfactionX100Base: Math.round((r.satisfactionEffect ?? 4) * 100),
-              category: r.category,
-              tier: getRecipeLuxuryTier(r),
-            });
-          }
-        });
-        // H.38 — same shape for customer_archetype.
-        void import("../data/customerArchetypes").then(({ customerArchetypes }) => {
-          for (const a of customerArchetypes) {
-            this.cloud.setCustomerArchetype({
-              archetypeId: a.id,
-              weight: a.weight,
-              patienceMultX100: Math.round(a.patienceMultiplier * 100),
-              tipMultX100: Math.round(a.tipMultiplier * 100),
-              orderSizeBias: a.orderSizeBias,
-              wcUseChanceX100: Math.round(a.wcUseChance * 100),
-            });
-          }
-        });
-        // H.41 — seed ingredient_cost.
-        void import("../data/ingredients").then(({ INGREDIENT_COSTS }) => {
-          for (const [id, dollars] of Object.entries(INGREDIENT_COSTS)) {
-            this.cloud.setIngredientCost(id, Math.round(dollars * 100));
-          }
-        });
-        // Phase A2 (anti-cheat) — seed furniture_cost so the server can
-        // price-check furniture purchases (Phase B). scaledCost is the
-        // displayed buy price; ×100 → cents. Only the admin's seed lands
-        // (set_furniture_cost gates changes); non-admin re-seeds no-op.
-        void import("../data/furnitureCatalog").then(({ furnitureCatalog, scaledCost, furnitureRefundValue }) => {
-          for (const def of furnitureCatalog) {
-            this.cloud.setFurnitureCost(
-              def.id,
-              Math.round(scaledCost(def) * 100),
-              Math.round(furnitureRefundValue(def) * 100),
-            );
-            // Phase 9.62 — seed furniture_meta so the SERVER computes
-            // per-seat taste appeal + the attraction aggregate itself
-            // (no more client-computed mirrors). surface "" for non-tables.
-            this.cloud.setFurnitureMeta(
-              def.id,
-              def.category,
-              Math.round((def.style ?? 0) * 100),
-              Math.round((def.comfort ?? 0) * 100),
-              Math.round((def.attractionBonus ?? 0) * 100),
-              Math.round((def.ratingBonus ?? 0) * 100),
-              def.surface ?? "",
-            );
-          }
-        });
-        // Tag the marker with admin-ness so a later admin login supersedes a
-        // non-admin attempt (see the needsCatalogReseed note above).
-        localStorage.setItem(LAST_CATALOG_SEED_KEY, (acctIsAdmin ? "" : "na:") + String(Date.now()));
-      } else {
-        console.log("[Engine] catalog reseed skipped (last seed",
-          `${Math.round(seedAgeMs / 1000 / 60)}m ago, < ${CATALOG_SEED_TTL_MS / 1000 / 60 / 60}h TTL)`);
-      }
+      // Catalog seed (recipes, ingredients, furniture prices): decided in
+      // tickCatalogSeed(), once the server has told us WHO is logged in.
+      // It used to be decided right here, before the login was known, so
+      // an admin never seeded a fresh database (staging 2026-11-29:
+      // empty catalogs, kitchen idle, guests leaving after 120 s).
       // Per-restaurant recipe_level mirror — H.53.  Owner-specific
       // state, fires regardless of catalog reseed gate.  Idempotent;
       // server skips writes when the level matches.
@@ -4950,6 +4839,122 @@ export class Engine {
     this.gpuResetBanner = b;
   }
 
+  // === Server catalog seed (recipes, ingredients, furniture) ===
+  // The server builds orders and price-checks from catalog tables that
+  // only an ADMIN's page may fill (every setter is admin-gated). Rules:
+  //  - decide only when the logged-in account is known (not at boot);
+  //  - a non-admin never calls the setters (they were all rejected);
+  //  - an admin seeds when the SERVER's catalogs are empty, whatever this
+  //    browser remembers, or when this browser's last seed of THIS
+  //    database is older than 24 h (picks up catalog edits in a new build).
+  // The marker is per database: live, staging and a local server share
+  // one browser storage, and one marker for all of them left staging and
+  // every fresh local database empty.
+  private catalogSeedDecided = false;
+  private catalogSeedNextCheckMs = 0;
+
+  private tickCatalogSeed(): void {
+    if (this.catalogSeedDecided) return;
+    const now = Date.now();
+    if (now < this.catalogSeedNextCheckMs) return;
+    this.catalogSeedNextCheckMs = now + 2000;
+    if (!this.cloud?.isReady()) return;
+    const acct = this.cloud.getCurrentAccount();
+    if (!acct) return; // not logged in yet — look again in 2 s
+    this.catalogSeedDecided = true;
+    if (!acct.isAdmin) return;
+    const CATALOG_SEED_TTL_MS = 24 * 60 * 60 * 1000;
+    const key = "cozy-bistro.last-catalog-seed.v5:" + this.cloud.getDatabaseKey();
+    let lastSeed = 0;
+    try { lastSeed = parseInt(localStorage.getItem(key) ?? "", 10) || 0; } catch { /* storage blocked */ }
+    const serverEmpty = this.cloud.isServerCatalogEmpty();
+    if (!serverEmpty && lastSeed && now - lastSeed < CATALOG_SEED_TTL_MS) {
+      console.log("[Engine] catalog seed skipped (server has it, last seed",
+        `${Math.round((now - lastSeed) / 60000)}m ago)`);
+      return;
+    }
+    console.log("[Engine] catalog seed:", serverEmpty ? "server catalogs are EMPTY" : "older than 24 h");
+    this.seedServerCatalogs();
+    try { localStorage.setItem(key, String(now)); } catch { /* storage blocked */ }
+  }
+
+  private seedServerCatalogs(): void {
+    // H.37 + H.40 + H.53 — seed recipe_ingredients + recipe_meta
+    // (the per-recipe static catalog data).  Server's
+    // auto_place_next_course + build_server_order read these.
+    void Promise.all([
+      import("../data/recipes"),
+      import("../systems/CookingSystem"),
+    ]).then(([{ recipes }, { getRecipeLuxuryTier }]) => {
+      for (const r of recipes) {
+        this.cloud.setRecipeIngredients(r.id, r.ingredients);
+        const appliance = r.category === "drink"
+          ? "bar"
+          : (r.appliances?.[0] ?? r.stationNeeded ?? "stove");
+        this.cloud.setRecipeMeta({
+          recipeId: r.id,
+          // ×1.5 mirrors Game.COOK_TIME_GLOBAL_MULT (private there,
+          // so the factor is duplicated here). Keeps server-spawned
+          // background-guest cook times in step with the foreground
+          // place_order path that already routes through that mult.
+          baseCookSecondsMs: Math.round((r.preparationTimeSeconds ?? 5) * 1.5 * 1000),
+          appliance,
+          // Phase 9.56 — send the RECOMPUTED L1 base (tier base profit
+          // + ingredient), not the static catalog sellPrice, so the
+          // server's offline pricing tracks the new tier scaling.
+          sellPriceCents: Math.round(this.game.getBaseSellPrice(r) * 100),
+          satisfactionX100Base: Math.round((r.satisfactionEffect ?? 4) * 100),
+          category: r.category,
+          tier: getRecipeLuxuryTier(r),
+        });
+      }
+    });
+    // H.38 — same shape for customer_archetype.
+    void import("../data/customerArchetypes").then(({ customerArchetypes }) => {
+      for (const a of customerArchetypes) {
+        this.cloud.setCustomerArchetype({
+          archetypeId: a.id,
+          weight: a.weight,
+          patienceMultX100: Math.round(a.patienceMultiplier * 100),
+          tipMultX100: Math.round(a.tipMultiplier * 100),
+          orderSizeBias: a.orderSizeBias,
+          wcUseChanceX100: Math.round(a.wcUseChance * 100),
+        });
+      }
+    });
+    // H.41 — seed ingredient_cost.
+    void import("../data/ingredients").then(({ INGREDIENT_COSTS }) => {
+      for (const [id, dollars] of Object.entries(INGREDIENT_COSTS)) {
+        this.cloud.setIngredientCost(id, Math.round(dollars * 100));
+      }
+    });
+    // Phase A2 (anti-cheat) — seed furniture_cost so the server can
+    // price-check furniture purchases (Phase B). scaledCost is the
+    // displayed buy price; ×100 → cents. Only the admin's seed lands
+    // (set_furniture_cost gates changes); non-admin re-seeds no-op.
+    void import("../data/furnitureCatalog").then(({ furnitureCatalog, scaledCost, furnitureRefundValue }) => {
+      for (const def of furnitureCatalog) {
+        this.cloud.setFurnitureCost(
+          def.id,
+          Math.round(scaledCost(def) * 100),
+          Math.round(furnitureRefundValue(def) * 100),
+        );
+        // Phase 9.62 — seed furniture_meta so the SERVER computes
+        // per-seat taste appeal + the attraction aggregate itself
+        // (no more client-computed mirrors). surface "" for non-tables.
+        this.cloud.setFurnitureMeta(
+          def.id,
+          def.category,
+          Math.round((def.style ?? 0) * 100),
+          Math.round((def.comfort ?? 0) * 100),
+          Math.round((def.attractionBonus ?? 0) * 100),
+          Math.round((def.ratingBonus ?? 0) * 100),
+          def.surface ?? "",
+        );
+      }
+    });
+  }
+
   private hideGpuResetBanner(): void {
     this.gpuResetBanner?.remove();
     this.gpuResetBanner = null;
@@ -5376,6 +5381,8 @@ export class Engine {
       this.goalsWidget?.update();
       // Holiday event: card + the street's winter look follow one reading.
       if (this.holidayWidget) this.scene.setWinterLook(this.holidayWidget.update().on);
+      // Fill the server's catalogs when an admin is logged in and they are missing.
+      this.tickCatalogSeed();
       // Rating sign mounted on the door lintel — keeps the visible star
       // count in sync with the actual restaurant rating.
       this.scene.updateRatingSign(this.game.reputation.getAverageRating());
