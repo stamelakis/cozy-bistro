@@ -9,3 +9,6 @@ pub mod wish_rules;
 
 #[path = "../src/holiday_rules.rs"]
 pub mod holiday_rules;
+
+#[path = "../src/guest_tick_rules.rs"]
+pub mod guest_tick_rules;

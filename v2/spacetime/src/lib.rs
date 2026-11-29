@@ -21,6 +21,7 @@ mod reducers;
 // rules-tests crate: `npm run test:server` in v2/.
 pub mod wish_rules;
 pub mod holiday_rules;
+pub mod guest_tick_rules;
 
 // Re-export everything so SpacetimeDB's macros can find the symbols.
 pub use tables::*;

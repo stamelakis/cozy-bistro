@@ -13,6 +13,7 @@
 
 use spacetimedb::{reducer, ReducerContext, ScheduleAt, Table, TimeDuration, Timestamp};
 use crate::wish_rules;
+use crate::guest_tick_rules;
 use crate::tables::{
     active_guest, active_menu, active_ticket, auth_record, building, clue_hunt, customer_archetype, dirty_pile,
     dishware_pool, dishwasher_batch, furniture_cost, furniture_inventory, furniture_meta, hired_staff_member, ingredient_cost, layout_preset, pantry_stock,
@@ -8339,11 +8340,46 @@ fn tick_guest_state(ctx: &ReducerContext, guest_id: u64, dt_ms: i64, restaurant_
     // `stepped_floor` comes from next_step_multi (the movement step above): it
     // stays on the current storey while the body walks to / along the stairs
     // and flips at the landing, settling to seat_floor once the guest sits.
+    //
+    // Leftover-guest fix (2026-11-29) — `g` is the row as read at the TOP of
+    // this tick. For a guest with no order yet, auto_place_next_course (both
+    // call sites above) may have BUILT the order and saved it on the row
+    // since then; writing `..g` back put the old empty order over it, so the
+    // guest ate one dish, paid nothing and was skipped by the visit roll-up.
+    // Ask the rule which order columns to write (guest_tick_rules.rs: never
+    // replace a saved order with an empty one). Only a guest whose copy has
+    // no order needs the extra row read.
+    let row_order_now = if guest_tick_rules::has_order(&g.order_recipes) {
+        None
+    } else {
+        ctx.db.active_guest().id().find(g.id).map(|r| guest_tick_rules::OrderCsvs {
+            recipes: r.order_recipes,
+            appliances: r.order_appliances,
+            cook_seconds: r.order_cook_seconds_csv,
+            prices: r.order_prices_csv,
+            satisfactions: r.order_satisfactions_csv,
+        })
+    };
+    let order = guest_tick_rules::order_to_write_back(
+        guest_tick_rules::OrderCsvs {
+            recipes: g.order_recipes.clone(),
+            appliances: g.order_appliances.clone(),
+            cook_seconds: g.order_cook_seconds_csv.clone(),
+            prices: g.order_prices_csv.clone(),
+            satisfactions: g.order_satisfactions_csv.clone(),
+        },
+        row_order_now,
+    );
     ctx.db.active_guest().id().update(ActiveGuest {
         state: final_state,
         state_clock_ms: final_clock,
         patience_ms: final_patience,
         order_index: new_order_index,
+        order_recipes: order.recipes,
+        order_appliances: order.appliances,
+        order_cook_seconds_csv: order.cook_seconds,
+        order_prices_csv: order.prices,
+        order_satisfactions_csv: order.satisfactions,
         x: new_x,
         z: new_z,
         floor: stepped_floor,
@@ -10537,7 +10573,7 @@ fn auto_place_next_course(ctx: &ReducerContext, g: &ActiveGuest, idx_override: O
     // does at spawn for offline-spawned guests. Hash is the guest's
     // id so the order is deterministic on resume.
     let g_owned: ActiveGuest;
-    let g: &ActiveGuest = if g.order_recipes.split(',').all(|s| s.trim().is_empty()) {
+    let g: &ActiveGuest = if !guest_tick_rules::has_order(&g.order_recipes) {
         let (recipes_csv, appliances_csv, cooks_csv, prices_csv, sats_csv)
             = build_server_order(ctx, g.restaurant_id, g.id, g.seat_floor, g.seat_at_bar, true);
         if recipes_csv.is_empty() {
