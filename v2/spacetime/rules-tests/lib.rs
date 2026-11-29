@@ -6,3 +6,6 @@
 
 #[path = "../src/wish_rules.rs"]
 pub mod wish_rules;
+
+#[path = "../src/holiday_rules.rs"]
+pub mod holiday_rules;

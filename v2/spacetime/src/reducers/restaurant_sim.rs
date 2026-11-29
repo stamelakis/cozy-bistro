@@ -198,6 +198,7 @@ fn weather_tip_mult_x100(kind: &str) -> i64 {
         "festival" => 125,
         "cold" => 120,
         "snowy" => 115,
+        crate::holiday_rules::HOLIDAY_SNOW => crate::holiday_rules::HOLIDAY_SNOW_TIP_X100,
         _ => 100,
     }
 }
@@ -221,6 +222,7 @@ fn weather_spawn_mult_x100(kind: &str) -> i64 {
         "festival" => 65,
         "cold" => 140,
         "snowy" => 190,
+        crate::holiday_rules::HOLIDAY_SNOW => crate::holiday_rules::HOLIDAY_SNOW_SPAWN_X100,
         _ => 100,
     }
 }
@@ -956,6 +958,7 @@ fn weather_emoji_label(kind: &str) -> (&'static str, &'static str) {
         "festival" => ("🎉", "Festival Day"),
         "cold" => ("🥶", "Cold Snap"),
         "snowy" => ("❄️", "Snowy"),
+        crate::holiday_rules::HOLIDAY_SNOW => ("🎄", "Christmas Snow"),
         _ => ("☀️", "Sunny"),
     }
 }
@@ -2886,6 +2889,7 @@ fn accumulate_pending_visit_rollup(ctx: &ReducerContext, g: &ActiveGuest) {
     let added_daily_served: u32 = 1;
 
     let rollup_rid = r.id;
+    let rollup_owner = r.owner;
     let rollup_old_balance = r.cloud_money_cents;
     ctx.db.restaurant().id().update(Restaurant {
         // ── Pending counters (foreground client drains on reconnect) ──
@@ -2913,6 +2917,9 @@ fn accumulate_pending_visit_rollup(ctx: &ReducerContext, g: &ActiveGuest) {
     if added_tip > 0 {
         record_money_event(ctx, rollup_rid, "tip", added_tip, rollup_old_balance + added_revenue + added_tip);
     }
+    // Holiday event (Christmas 2026): a PAID visit counts toward the owner's
+    // keepsake while the event is on. Rules: holiday_rules.rs.
+    crate::reducers::count_holiday_visit(ctx, rollup_owner, g.total_paid_cents as i64);
     log::info!(
         "accumulate_pending_visit_rollup: guest {} → restaurant {} (rating={}, tip={} cents, revenue={} cents, angry={}, pending_active={})",
         g.id, g.restaurant_id, rating, added_tip, added_revenue, is_angry_leave, pending_active,

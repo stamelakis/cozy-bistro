@@ -2358,3 +2358,37 @@ pub struct PantryTarget {
     pub restaurant_id: u64,
     pub target: u32,
 }
+
+/// Holiday event (Christmas 2026) — one row per ACCOUNT per event.
+/// Keyed by the lowercased username, not the identity: an identity
+/// changes when a player logs in on another device, the username does
+/// not, and no reset (the code's "season" cycle) touches this table, so
+/// the keepsake really stays. Rules: holiday_rules.rs. Written only while
+/// the event is on and until the keepsake is earned, then never again.
+#[table(name = holiday_progress, public)]
+pub struct HolidayProgress {
+    #[primary_key]
+    #[auto_inc]
+    pub id: u64,
+    /// auth_record.username (lowercased).
+    #[index(btree)]
+    pub username: String,
+    /// holiday_rules::EVENT_ID, e.g. "winter-2026".
+    pub event_id: String,
+    /// Paid guests served while the event was on.
+    pub guests: u32,
+    /// The keepsake (Winter Lodge decor theme) is earned.
+    pub keepsake: bool,
+    /// When the keepsake was earned (micros since epoch, 0 = not yet).
+    pub keepsake_at_micros: i64,
+}
+
+/// Holiday event admin test switch — one row (id=1). The event is on
+/// while `on_until_micros` is in the future, on top of its dates, so a
+/// test on staging switches itself off. 0 = off.
+#[table(name = holiday_test, public)]
+pub struct HolidayTest {
+    #[primary_key]
+    pub id: u32,
+    pub on_until_micros: i64,
+}

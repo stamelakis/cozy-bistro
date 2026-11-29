@@ -8,19 +8,13 @@
 //! statistical distribution they'd expect.
 
 use spacetimedb::{rand::Rng, reducer, ReducerContext, ScheduleAt, Table, TimeDuration};
+use crate::holiday_rules;
+use crate::reducers::holiday_on;
 use crate::tables::{auth_record, weather_state, weather_schedule, WeatherState, WeatherSchedule};
 
-/// (kind id, selection weight). Sum is 100. Mirrors the client's
-/// WEATHER_TYPES weight column.
-const WEATHER_OPTIONS: &[(&str, u32)] = &[
-    ("sunny",      35),
-    ("cloudy",     25),
-    ("rainy",      14),
-    ("heavy-rain",  6),
-    ("festival",    8),
-    ("cold",        6),
-    ("snowy",       6),
-];
+/// The weight tables live in holiday_rules.rs (NORMAL_WEATHER mirrors the
+/// client's WEATHER_KINDS weights; HOLIDAY_WEATHER adds Christmas snow
+/// while the holiday event is on).
 
 /// Scheduled — fires every ~8 real minutes via the weather_schedule
 /// Interval row. Rolls a fresh weighted weather and upserts the
@@ -47,7 +41,7 @@ pub fn admin_set_weather(ctx: &ReducerContext, kind: String) -> Result<(), Strin
     if !is_admin {
         return Err("Admin only".into());
     }
-    if !WEATHER_OPTIONS.iter().any(|(id, _)| *id == kind) {
+    if !holiday_rules::is_known_weather(&kind) {
         return Err(format!("Unknown weather kind: {}", kind));
     }
     upsert_weather(ctx, &kind);
@@ -100,12 +94,8 @@ fn upsert_weather(ctx: &ReducerContext, kind: &str) {
 }
 
 fn pick_weighted(ctx: &ReducerContext) -> &'static str {
-    let mut rng = ctx.rng();
-    let total: u32 = WEATHER_OPTIONS.iter().map(|(_, w)| *w).sum();
-    let mut roll = rng.gen_range(0..total);
-    for (id, w) in WEATHER_OPTIONS {
-        if roll < *w { return id; }
-        roll -= *w;
-    }
-    "sunny"
+    let table = holiday_rules::weather_table(holiday_on(ctx));
+    let total = holiday_rules::total_weight(table);
+    let roll = ctx.rng().gen_range(0..total);
+    holiday_rules::pick_weather(table, roll)
 }
