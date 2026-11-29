@@ -90,8 +90,9 @@ security change). Andreas can delete it in Explorer, or just leave it.
    decorations), built in `84bca61` (`v2/src/scene/WinterDecor.ts`),
    on staging, not yet seen by him. His steps: under "Waiting on
    Andreas".
-2. [you: approve] Fix "leftover guests eat free and are not counted"
-   (first point under Known problems). Server change in the guest tick
+2. [auto] Fix "leftover guests eat free and are not counted" (first
+   point under Known problems; approved by Andreas 29 Nov, staging
+   only, live needs his separate OK). Server change in the guest tick
    (`restaurant_sim.rs`, the row write-back at the end of
    `tick_guest_state` must keep an order that `auto_place_next_course`
    just saved), as a small pure rule with a test, published to staging
