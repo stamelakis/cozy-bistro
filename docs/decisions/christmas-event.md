@@ -1,8 +1,9 @@
 # Christmas event (small version): the plan
 
 Written 2026-11-29 as step 1 of STATUS Next #1, before any code.
-**Status: waiting for Andreas's yes (or "change X").** No game code was
-changed for this page.
+**Status: approved by Andreas on 2026-11-29 with the recommended
+choices 1a, 2a, 3a** (Christmas snow, serve 200 guests, Winter Lodge
+theme). Going live still needs his OK on screen.
 
 In the code the word "season" means the reset cycle, so this event is
 called the **holiday event** everywhere in code and text (`holiday_*`).
