@@ -6335,7 +6335,17 @@ export class SpacetimeClient {
       for (const t of db.holiday_test.iter()) {
         if (t.id === 1) testUntilMs = Number(t.onUntilMicros / 1000n);
       }
-      const me = this.myUsername();
+      // The account the SERVER links to this connection (what it counts by);
+      // the remembered login name is only a fallback (it is not stored
+      // right after a sign-up).
+      let me: string | null = null;
+      const myId = this.identity;
+      if (myId) {
+        for (const a of this.conn.db.auth_record.iter()) {
+          if (identityEquals(a.identity, myId)) { me = a.username; break; }
+        }
+      }
+      me = me ?? this.myUsername();
       let guests = 0;
       let keepsake = false;
       if (me) {

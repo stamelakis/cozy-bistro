@@ -1876,7 +1876,9 @@ export class WorldScene {
     const g = this.winterGround;
     if (g) {
       g.mat.map = on ? null : g.map;
-      g.mat.color.setHex(on ? 0xeef2f6 : 0xffffff);
+      g.mat.color.setHex(0xffffff);
+      // A little self-light keeps the snow white under the warm sun.
+      g.mat.emissive.setHex(on ? 0x2c323c : 0x000000);
       g.mat.needsUpdate = true;
     }
     for (const o of this.winterHidden) o.visible = !on;
