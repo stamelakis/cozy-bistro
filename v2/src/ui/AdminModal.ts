@@ -498,6 +498,7 @@ export class AdminModal {
       { id: "cold",        emoji: "🥶",  label: "Cold",       kind: "neutral" },
       { id: "snowy",       emoji: "❄️",  label: "Snowy",      kind: "neutral" },
       { id: "festival",    emoji: "🎉",  label: "Festival",   kind: "good"    },
+      { id: "holiday-snow", emoji: "🎄", label: "Xmas Snow",  kind: "good"    },
     ];
     for (const w of weathers) {
       row.appendChild(this.actionButton(`${w.emoji} ${w.label}`, w.kind, () => {
@@ -931,6 +932,34 @@ export class AdminModal {
     row.appendChild(mk("🎁 Reset crate", "Zero the supply-crate cooldown (next claim instantly ready)",
       () => this.cloud?.adminResetCrate()));
     section.appendChild(row);
+
+    // Holiday event (Christmas 2026) — test switch for THIS database plus
+    // the admin's own progress. The switch turns itself off after 3 h.
+    const hol = this.cloud?.getHolidayState();
+    const holTitle = document.createElement("div");
+    holTitle.textContent = !hol?.available
+      ? "🎄 Holiday event: this server doesn't have it yet"
+      : `🎄 Holiday event: ${hol.on ? "ON" : "off"}` +
+        (hol.testUntilMs > Date.now() ? ` (test until ${new Date(hol.testUntilMs).toLocaleTimeString()})` : "") +
+        ` · you ${hol.guests} guests${hol.keepsake ? ", keepsake ✓" : ""}`;
+    Object.assign(holTitle.style, { fontSize: "11px", opacity: "0.8", margin: "8px 0 4px" } as Partial<CSSStyleDeclaration>);
+    section.appendChild(holTitle);
+    const holRow = document.createElement("div");
+    Object.assign(holRow.style, {
+      display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "4px",
+    } as Partial<CSSStyleDeclaration>);
+    const holCall = (p: Promise<void> | undefined) => {
+      p?.catch((e) => flashMsg(section, `Holiday: ${String(e?.message ?? e)}`, "error"));
+    };
+    holRow.appendChild(mk("🎄 Event on 3 h", "Switch the holiday event on for 3 hours on THIS database (everyone on it sees it)",
+      () => holCall(this.cloud?.adminHolidayTest(3))));
+    holRow.appendChild(mk("⏹ Event test off", "Switch the test off (the real dates still apply)",
+      () => holCall(this.cloud?.adminHolidayTest(0))));
+    holRow.appendChild(mk("🔢 My guests → 195", "Set YOUR OWN holiday progress to 195 guests (5 to go)",
+      () => holCall(this.cloud?.adminHolidaySetGuests(195))));
+    holRow.appendChild(mk("↺ My progress → 0", "Clear YOUR OWN holiday progress and keepsake, to test again",
+      () => holCall(this.cloud?.adminHolidaySetGuests(0))));
+    section.appendChild(holRow);
     return section;
   }
 

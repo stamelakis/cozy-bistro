@@ -52,6 +52,8 @@ import { TopStrip } from "../ui/TopStrip";
 import { CommandDock } from "../ui/CommandDock";
 import { TapBadges, type BadgeTarget } from "../ui/TapBadges";
 import { GoalsWidget } from "../ui/GoalsWidget";
+import { HolidayWidget } from "../ui/HolidayWidget";
+import { setHolidayStateProvider } from "./HolidayEvent";
 import { FeedbackModal } from "../ui/FeedbackModal";
 import { recipes as recipeCatalog } from "../data/recipes";
 import { SfxPlayer } from "../ui/SfxPlayer";
@@ -169,6 +171,8 @@ export class Engine {
   /** Last wish state seen per guest, to pop "+$" when the server pays. */
   private readonly wishSeen = new Map<string, number>();
   private goalsWidget?: GoalsWidget;
+  /** Holiday event (Christmas 2026) card + winter look driver. */
+  private holidayWidget?: HolidayWidget;
   /** Edge-trigger state for the 1 Hz notification detections. */
   private readonly feedSeen = {
     upgradeId: null as string | null,
@@ -694,6 +698,8 @@ export class Engine {
     // Patch C — daily goals card (targets mirrored from the server formula,
     // claims validated server-side).
     this.goalsWidget = new GoalsWidget(this.sidebar.body, this.cloud, () => this.game.day.getDayNumber());
+    this.holidayWidget = new HolidayWidget(this.sidebar.body, this.cloud);
+    setHolidayStateProvider(() => this.cloud.getHolidayState());
     this.sidebar.addSeparator();
     this.hud = new Hud(this.sidebar.body, this.game, {
       getCount: () => this.spawner?.getGuestsInsideCount() ?? 0,
@@ -5368,6 +5374,8 @@ export class Engine {
       // Patch A/C — timer chips + daily-goals card ride the same ~5 Hz tick.
       this.timerTray.update();
       this.goalsWidget?.update();
+      // Holiday event: card + the street's winter look follow one reading.
+      if (this.holidayWidget) this.scene.setWinterLook(this.holidayWidget.update().on);
       // Rating sign mounted on the door lintel — keeps the visible star
       // count in sync with the actual restaurant rating.
       this.scene.updateRatingSign(this.game.reputation.getAverageRating());

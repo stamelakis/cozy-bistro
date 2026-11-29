@@ -37,6 +37,11 @@ export interface RestaurantTheme {
   ratingBonus: number;
   /** 1-line vibe description shown in the panel. */
   description: string;
+  /** Event keepsake: only for players who earned it in that event
+   * (holiday_progress.event_id). Hidden from everyone else except while
+   * the event runs, when it shows locked as the event's reward. Excluded
+   * from "try every theme" and from guests' theme tastes. */
+  keepsake?: string;
 }
 
 export const RESTAURANT_THEMES: readonly RestaurantTheme[] = [
@@ -184,7 +189,21 @@ export const RESTAURANT_THEMES: readonly RestaurantTheme[] = [
     tier: 5, attractionBonus: 5, ratingBonus: 0.05,
     description: "Moody navy walls, near-black floor.",
   },
+  {
+    // Holiday event keepsake (Christmas 2026) — looks only, no appeal.
+    id: "winter-lodge",
+    name: "Winter Lodge",
+    wallColor: 0xf3ece0,
+    floorColor: 0x9a6a42,
+    cost: 0,
+    tier: 1, attractionBonus: 0, ratingBonus: 0,
+    description: "Snow-white walls, warm wooden floor. Holiday 2026 keepsake.",
+    keepsake: "winter-2026",
+  },
 ];
+
+/** Themes anyone can buy (no event keepsakes). */
+export const REGULAR_THEMES: readonly RestaurantTheme[] = RESTAURANT_THEMES.filter((t) => !t.keepsake);
 
 /** Actual price to apply a theme — its base cost run through the SAME per-tier
  * curve furniture uses, so themes scale per tier exactly like items. 0 = free. */

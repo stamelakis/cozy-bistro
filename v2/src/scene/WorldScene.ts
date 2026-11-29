@@ -1459,6 +1459,7 @@ export class WorldScene {
       canopy.setMatrixAt(i, tmp.matrix);
     }
     this.worldRoot.add(tub, soilM, trunk, canopy);
+    this.winterCanopies.push({ mat: canopyMat, base: canopyMat.color.getHex() });
   }
 
   /** Long rectangular trough with a row of three flowers across the
@@ -1709,6 +1710,7 @@ export class WorldScene {
     if (this.currentWeather === "heavy-rain") lampBoost = 0.30;
     else if (this.currentWeather === "rainy") lampBoost = 0.18;
     else if (this.currentWeather === "snowy") lampBoost = 0.20;
+    else if (this.currentWeather === "holiday-snow") lampBoost = 0.25;
     else if (this.currentWeather === "cold") lampBoost = 0.10;
     else if (this.currentWeather === "cloudy") lampBoost = 0.05;
     this.updateLamps(Math.min(1, (1 - dayness) + lampBoost));
@@ -1799,6 +1801,15 @@ export class WorldScene {
         this.ambientLight.intensity *= 0.95;
         break;
       }
+      case "holiday-snow": {
+        // Christmas snow (holiday event): the heavy-snow particles, but a
+        // brighter, warmer sky than "snowy" — cosy, not stormy.
+        skyColor = mixColors(skyColor, 0xd4dce8, 0.5);
+        this.sunLight.intensity *= 0.75;
+        this.sunLight.color.setHex(mixColors(this.sunLight.color.getHex(), 0xfff0dc, 0.35));
+        this.ambientLight.color.setHex(mixColors(this.ambientLight.color.getHex(), 0xf0e4d8, 0.35));
+        break;
+      }
       case "cloudy": {
         // Overcast — only meaningful during the day. The mix amount
         // tracks dayness so dusk + night stay night-blue, not a
@@ -1848,6 +1859,33 @@ export class WorldScene {
     this.currentWeather = id;
     this.weatherEffects?.setWeather(id);
   }
+
+  // === Holiday event winter look (Christmas 2026) ===
+  // Snow-covered ground, grass + wildflowers hidden under the snow,
+  // snow-dusted tree canopies. Engine calls setWinterLook() every HUD
+  // tick with "is the holiday event on"; idempotent, so it costs nothing
+  // between changes. Rules + dates: spacetime/src/holiday_rules.rs.
+  private winterGround?: { mat: THREE.MeshStandardMaterial; map: THREE.Texture };
+  private winterHidden: THREE.Object3D[] = [];
+  private winterCanopies: { mat: THREE.MeshStandardMaterial; base: number }[] = [];
+  private winterOn = false;
+
+  setWinterLook(on: boolean): void {
+    if (this.winterOn === on) return;
+    this.winterOn = on;
+    const g = this.winterGround;
+    if (g) {
+      g.mat.map = on ? null : g.map;
+      g.mat.color.setHex(on ? 0xeef2f6 : 0xffffff);
+      g.mat.needsUpdate = true;
+    }
+    for (const o of this.winterHidden) o.visible = !on;
+    for (const c of this.winterCanopies) {
+      c.mat.color.setHex(on ? mixColors(c.base, 0xe8eef2, 0.4) : c.base);
+    }
+  }
+
+  isWinterLook(): boolean { return this.winterOn; }
 
   /** Tick weather particles. cameraPos is consumed so the volume
    * tracks the player's view across long sessions. */
@@ -2748,6 +2786,7 @@ export class WorldScene {
     grass.position.y = -0.01;
     grass.receiveShadow = true;
     this.worldRoot.add(grass);
+    this.winterGround = { mat: grass.material as THREE.MeshStandardMaterial, map: tex };
     // City roads + scenery houses. Streets come first so the
     // building placement pass can avoid sitting on top of them.
     this.addCityStreets();
@@ -3725,6 +3764,7 @@ export class WorldScene {
     blades.castShadow = false;
     blades.receiveShadow = true;
     this.threeScene.add(blades);
+    this.winterHidden.push(blades);
   }
 
   /** Multi-blade billboard texture. Draws ~9 tapered grass blades
@@ -3800,6 +3840,7 @@ export class WorldScene {
       placed += 1;
     }
     this.threeScene.add(flowers);
+    this.winterHidden.push(flowers);
   }
 
   /** Low-poly trees scattered map-wide — cone canopy on a cylinder
@@ -3815,6 +3856,7 @@ export class WorldScene {
       new THREE.MeshStandardMaterial({ color: 0x4a8a4a, roughness: 0.85 }),
       new THREE.MeshStandardMaterial({ color: 0x2e6a2e, roughness: 0.85 }),
     ];
+    for (const m of canopyMats) this.winterCanopies.push({ mat: m, base: m.color.getHex() });
 
     // Roll positions first so we know the final count per canopy
     // palette before sizing the InstancedMeshes.

@@ -15,7 +15,7 @@ import type { DishKind } from "../data/dishwareCatalog";
 import type { RecipeDefinition } from "../data/types";
 import { pick, between, clamp } from "../data/util";
 import { type CustomerArchetype, type CustomerTaste, type DietKind, rollArchetype, rollCustomerTaste, customerArchetypes } from "../data/customerArchetypes";
-import { RESTAURANT_THEMES } from "../data/themes";
+import { RESTAURANT_THEMES, REGULAR_THEMES } from "../data/themes";
 import { showEventBanner } from "../ui/uiHints";
 import type { Pathfinding, MultiFloorPathStep } from "./Pathfinding";
 import { PATH_ARRIVAL_THRESHOLD } from "./Pathfinding";
@@ -3106,7 +3106,7 @@ export class GuestSpawner {
     // filter the spawn is skipped (the customer is rejected at the
     // door; bumped spawn rate compensates).
     const archetype = rollArchetype();
-    const themeIds = RESTAURANT_THEMES.map((t) => t.id);
+    const themeIds = REGULAR_THEMES.map((t) => t.id);
     const taste = rollCustomerTaste(archetype, themeIds);
     const available = this.pickBestSeatForTaste(taste);
     // One-line spawn diagnostic — surfaces the rolled taste and the

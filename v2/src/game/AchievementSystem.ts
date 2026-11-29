@@ -1,6 +1,6 @@
 import type { Game } from "./Game";
 import { recipes } from "../data/recipes";
-import { RESTAURANT_THEMES } from "../data/themes";
+import { REGULAR_THEMES } from "../data/themes";
 import { maxRecipeUpgradeLevel } from "../systems/CookingSystem";
 
 /**
@@ -582,7 +582,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     predicate: (g) => g.playerCounters.themesTried.size >= 3 },
   { id: "decor-all-themes", name: "Aesthete", category: "decor",
     description: "Try every restaurant theme at least once.",
-    predicate: (g) => g.playerCounters.themesTried.size >= RESTAURANT_THEMES.length },
+    predicate: (g) => g.playerCounters.themesTried.size >= REGULAR_THEMES.length },
   { id: "decor-10-pieces", name: "Knick-knacks", category: "decor",
     description: "Place 30 decoration / plant / lamp items.",
     predicate: (g) => decorPiecesPlaced(g) >= 30 },

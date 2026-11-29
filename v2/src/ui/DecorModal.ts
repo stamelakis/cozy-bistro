@@ -1,5 +1,6 @@
 import type { Game } from "../game/Game";
 import { RESTAURANT_THEMES, scaledThemeCost } from "../data/themes";
+import { getHolidayState, HOLIDAY_EVENT_ID, HOLIDAY_GOAL_GUESTS } from "../game/HolidayEvent";
 import { WorldScene } from "../scene/WorldScene";
 import { showTierGate } from "./tierUnlock";
 
@@ -147,11 +148,17 @@ export class DecorModal {
     const luxuryTier = this.game.getLuxuryTier();
     // Lowest tier first so the progression reads top → bottom, like the
     // build menu's tier tabs.
-    const themes = [...RESTAURANT_THEMES].sort((a, b) => a.tier - b.tier || a.cost - b.cost);
+    // Event keepsakes (Winter Lodge): shown to players who earned them;
+    // shown LOCKED as the reward while their event runs; hidden otherwise.
+    const holiday = getHolidayState();
+    const themes = [...RESTAURANT_THEMES]
+      .filter((t) => !t.keepsake || t.id === current.id || (t.keepsake === HOLIDAY_EVENT_ID && (holiday.keepsake || holiday.on)))
+      .sort((a, b) => a.tier - b.tier || a.cost - b.cost);
     for (const theme of themes) {
       const row = document.createElement("div");
       const active = theme.id === current.id;
-      const locked = theme.tier > luxuryTier;
+      const keepsakeLocked = !!theme.keepsake && !active && !holiday.keepsake;
+      const locked = theme.tier > luxuryTier || keepsakeLocked;
       Object.assign(row.style, {
         display: "flex", alignItems: "center", gap: "9px",
         padding: "8px 10px", marginBottom: "4px",
@@ -186,7 +193,7 @@ export class DecorModal {
       const text = document.createElement("div");
       Object.assign(text.style, { flex: "1" } as Partial<CSSStyleDeclaration>);
       const name = document.createElement("div");
-      name.textContent = theme.name + (active ? "  ✓" : "");
+      name.textContent = (theme.keepsake ? "🎄 " : "") + theme.name + (active ? "  ✓" : "");
       name.style.fontWeight = active ? "700" : "500";
       const desc = document.createElement("div");
       desc.textContent = theme.description;
@@ -205,11 +212,16 @@ export class DecorModal {
       row.appendChild(text);
       const cost = scaledThemeCost(theme);
       const price = document.createElement("span");
-      price.textContent = locked
+      price.textContent = keepsakeLocked
+        ? "🔒 🎄"
+        : locked
         ? `🔒 T${theme.tier}`
         : active ? "—" : cost === 0 ? "free" : `$${cost}`;
       Object.assign(price.style, { fontSize: "12px", opacity: "0.85", minWidth: "46px", textAlign: "right", flex: "0 0 auto" } as Partial<CSSStyleDeclaration>);
-      if (locked) price.title = `Unlocks at luxury tier ${theme.tier}`;
+      if (keepsakeLocked) {
+        price.title = `Holiday event keepsake: serve ${HOLIDAY_GOAL_GUESTS} guests during the event (${Math.min(holiday.guests, HOLIDAY_GOAL_GUESTS)} so far)`;
+        row.title = price.title;
+      } else if (locked) price.title = `Unlocks at luxury tier ${theme.tier}`;
       row.appendChild(price);
       if (!active && !locked) {
         const can = cost === 0 || this.game.economy.canAfford(cost);
@@ -221,6 +233,8 @@ export class DecorModal {
             if (this.game.applyTheme(this.activeFloor, theme.id)) this.refresh();
           };
         }
+      } else if (keepsakeLocked) {
+        // Earned in the event, not bought: nothing to click.
       } else if (locked) {
         // Clicking a tier-locked theme opens the shared unlock gate instead
         // of doing nothing.

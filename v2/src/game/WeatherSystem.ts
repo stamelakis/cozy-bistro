@@ -28,6 +28,10 @@ export const WEATHER_TYPES: readonly WeatherType[] = [
   { id: "festival",    emoji: "🎉",  label: "Festival Day", spawnRateMultiplier: 0.65, tipMultiplier: 1.25, weight:  8 },
   { id: "cold",        emoji: "🥶",  label: "Cold Snap",    spawnRateMultiplier: 1.4,  tipMultiplier: 1.2,  weight:  6 },
   { id: "snowy",       emoji: "❄️",  label: "Snowy",        spawnRateMultiplier: 1.9,  tipMultiplier: 1.15, weight:  6 },
+  // Christmas snow — only rolled by the SERVER during the holiday event
+  // (weight 0 here so the offline roll never picks it). Numbers MUST match
+  // HOLIDAY_SNOW_SPAWN_X100 / _TIP_X100 in spacetime/src/holiday_rules.rs.
+  { id: "holiday-snow", emoji: "🎄", label: "Christmas Snow", spawnRateMultiplier: 1.0, tipMultiplier: 1.2,  weight:  0 },
 ];
 
 export class WeatherSystem {

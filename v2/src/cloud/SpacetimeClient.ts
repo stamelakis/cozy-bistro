@@ -17,6 +17,7 @@
  */
 
 import type { Game } from "../game/Game";
+import { HOLIDAY_EVENT_ID, HOLIDAY_UNAVAILABLE, isHolidayOn, type HolidayState } from "../game/HolidayEvent";
 import type { SaveSystem } from "../game/SaveSystem";
 import type { SaveGameState } from "../data/types";
 
@@ -6313,6 +6314,56 @@ export class SpacetimeClient {
       const row = this.conn.db.weather_state.id.find(1);
       return row?.kind ?? null;
     } catch { return null; }
+  }
+
+  // ─── Holiday event (Christmas 2026) ───────────────────────────────────
+  // Read as "may be missing": with bindings from before the holiday tables
+  // (or a server without them) `db.holiday_progress` is undefined and the
+  // page simply shows no event. So this code is safe on `main` before the
+  // server publish. Rules: spacetime/src/holiday_rules.rs.
+
+  /** Event state for THIS account (progress row + test switch). */
+  getHolidayState(): HolidayState {
+    if (!this.conn) return HOLIDAY_UNAVAILABLE;
+    try {
+      const db = this.conn.db as unknown as {
+        holiday_progress?: { iter(): Iterable<{ username: string; eventId: string; guests: number; keepsake: boolean }> };
+        holiday_test?: { iter(): Iterable<{ id: number; onUntilMicros: bigint }> };
+      };
+      if (!db.holiday_progress || !db.holiday_test) return HOLIDAY_UNAVAILABLE;
+      let testUntilMs = 0;
+      for (const t of db.holiday_test.iter()) {
+        if (t.id === 1) testUntilMs = Number(t.onUntilMicros / 1000n);
+      }
+      const me = this.myUsername();
+      let guests = 0;
+      let keepsake = false;
+      if (me) {
+        for (const p of db.holiday_progress.iter()) {
+          if (p.username === me && p.eventId === HOLIDAY_EVENT_ID) {
+            guests = p.guests;
+            keepsake = p.keepsake;
+          }
+        }
+      }
+      return { available: true, on: isHolidayOn(Date.now(), testUntilMs), guests, keepsake, testUntilMs };
+    } catch {
+      return HOLIDAY_UNAVAILABLE;
+    }
+  }
+
+  /** Admin-only — holiday event test switch: on for `hours` (0 = off). */
+  adminHolidayTest(hours: number): Promise<void> {
+    const r = this.conn?.reducers as unknown as { adminHolidayTest?: (a: { hours: number }) => Promise<void> | void } | undefined;
+    if (!r?.adminHolidayTest) return Promise.reject(new Error("Server has no holiday event yet"));
+    return this.callReducer("adminHolidayTest", () => r.adminHolidayTest!({ hours }));
+  }
+
+  /** Admin-only — set the admin's OWN holiday progress (0 clears, 200 = keepsake). */
+  adminHolidaySetGuests(guests: number): Promise<void> {
+    const r = this.conn?.reducers as unknown as { adminHolidaySetGuests?: (a: { guests: number }) => Promise<void> | void } | undefined;
+    if (!r?.adminHolidaySetGuests) return Promise.reject(new Error("Server has no holiday event yet"));
+    return this.callReducer("adminHolidaySetGuests", () => r.adminHolidaySetGuests!({ guests }));
   }
 
   /** Admin-only — force the global weather to the given kind. The

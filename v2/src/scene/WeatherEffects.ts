@@ -115,7 +115,8 @@ export class WeatherEffects {
     if (this.rain)        this.rain.visible        = (id === "rainy");
     if (this.heavyRain)   this.heavyRain.visible   = (id === "heavy-rain");
     if (this.snow)        this.snow.visible        = (id === "cold");
-    if (this.heavySnow)   this.heavySnow.visible   = (id === "snowy");
+    // "holiday-snow" (Christmas snow, holiday event) reuses the heavy snow.
+    if (this.heavySnow)   this.heavySnow.visible   = (id === "snowy" || id === "holiday-snow");
     if (this.confetti)    this.confetti.visible    = (id === "festival");
     this.rollWind(id);
     // Cloud-shadow visibility is set per-frame in update() because we
@@ -134,6 +135,7 @@ export class WeatherEffects {
       case "heavy-rain": strength = 7.5 + Math.random() * 3;  break;
       case "cold":       strength = 1.5 + Math.random() * 1.5; break;
       case "snowy":      strength = 3.5 + Math.random() * 2;  break;
+      case "holiday-snow": strength = 1.5 + Math.random() * 1.5; break;
       case "festival":   strength = 1.0 + Math.random() * 1;  break;
       default:           strength = 0;                          break;
     }
@@ -162,6 +164,7 @@ export class WeatherEffects {
       case "heavy-rain": return 1.0;
       case "rainy":      return 0.75;
       case "snowy":      return 0.85;
+      case "holiday-snow": return 0.45;
       case "cold":       return 0.50;
       case "cloudy":     return 0.65;
       default:           return 0;
@@ -178,6 +181,7 @@ export class WeatherEffects {
       case "heavy-rain": this.updateHeavyRain(dt, cameraPos); break;
       case "cold":       this.updateSnow(dt, cameraPos);      break;
       case "snowy":      this.updateHeavySnow(dt, cameraPos); break;
+      case "holiday-snow": this.updateHeavySnow(dt, cameraPos); break;
       case "festival":   this.updateConfetti(dt, cameraPos);  break;
     }
     this.updateCloudShadows(dt, cameraPos);
