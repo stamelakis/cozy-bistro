@@ -84,6 +84,13 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
   committing the bindings early (a push would break the live page). The
   optional types come out once server and bindings are live (done for
   the wishes on 2026-11-28; the pattern is in commit `520a41c`).
+- **Holiday event = a date check + a username-keyed table (Christmas
+  2026):** on between fixed UTC dates or while the admin test switch's
+  "on until" is in the future; progress in `holiday_progress` by
+  username (identity changes per device; resets must not take the
+  keepsake). Rejected: a scheduled start/stop job (bootstrap to forget),
+  keepsake as an achievement (wiped by resets), a money prize. Code says
+  "holiday", never "season" (= the reset cycle).
 - **Lives at `C:\Users\andre\Restaurant Game`, outside OneDrive, since
   2026-11-22.** OneDrive couldn't sync code projects (3,607 sync problems on
   2026-11-19). Backup is git + GitHub. Don't move it back into OneDrive.

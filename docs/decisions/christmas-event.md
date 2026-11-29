@@ -128,3 +128,54 @@ server and page are live by 12 Dec with the event still off, and on
    half a session more; (d) a Christmas tree you can place: the nicest,
    but a new 3D model and the furniture price list, probably a third
    session and a date risk.
+
+## Build log (29 Nov 2026)
+
+Built in one session; nothing published or pushed yet. Commits on
+`main`: `954d3bd` (server + 20 rule tests), `bb7a34d` (page), `abc2047`
+(two fixes found in the local test).
+
+**Server:** rules in `v2/spacetime/src/holiday_rules.rs` (tests in
+`holiday_rules_tests.rs`), tables `holiday_progress` (by username, so
+it follows the account across devices and survives resets) and
+`holiday_test` (admin switch), reducers in `reducers/holiday.rs`
+(`admin_holiday_test`, `admin_holiday_set_guests`, the latter only for
+the admin's own row). Counting is one call at the end of a paid guest
+visit in `restaurant_sim.rs`; the weather roll in `weather.rs` uses the
+holiday table while the event is on.
+
+**Page:** `HolidayEvent.ts` (dates, state), `HolidayWidget.ts` (sidebar
+card + unlock banner), winter look in `WorldScene.setWinterLook`,
+Christmas snow in `WeatherSystem`/`WeatherEffects`, Winter Lodge in
+`themes.ts` (a `keepsake` theme, left out of the "all themes"
+achievement and the guests' theme tastes), Decor shows it locked with
+🔒🎄, Dev tools has "🎄 Xmas Snow" and a holiday block (event on 3 h /
+off, my guests → 195 / → 0). The page reads the new tables "may be
+missing", so `main` still builds with the old bindings and is safe to
+push.
+
+**Tested:**
+- `npm run test:server`: 49 pass (20 holiday). tsc passes with the old
+  AND the new bindings. `spacetime build` passes.
+- Local server (Docker) + local page, with screenshots: switch on/off,
+  card shows and hides, winter look on and the green lawn back after,
+  Christmas snow in the weather tile, progress 0 → 195 → 200 with the
+  banner, Winter Lodge free in Decor and saved on the server; after the
+  switch is off and a reload, keepsake and theme are still there.
+- NOT tested end to end: a really served guest moving the counter (the
+  local test restaurant could not serve). Covered by the rule tests;
+  check it on staging with a real restaurant.
+
+**Left to do:**
+1. Staging: SSH tunnel, `spacetime publish --server cozybox -p .
+   dunnin-staging --yes`, regenerate the bindings, and push a
+   staging-only commit with them (built on top of `main` without
+   switching branches, e.g. a temporary git index + `git commit-tree`,
+   then `git push origin <commit>:refs/heads/staging`). Never commit
+   the new bindings to `main` before the live publish.
+2. On staging: switch the event on (Dev tools), check the server log
+   shows the counting, and have Andreas serve guests with a real
+   restaurant.
+3. Andreas's OK on screen, then live: publish `dunnin`, commit the new
+   bindings to `main`, `git push origin main main:staging` in one go,
+   check both `index-*.js` names. Event stays off until 15 Dec.

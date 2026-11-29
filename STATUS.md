@@ -79,9 +79,12 @@ security change). Andreas can delete it in Explorer, or just leave it.
 1. [auto] Christmas (holiday) event, SMALL version. Plan approved by
    Andreas 29 Nov (choices 1a 2a 3a): `docs/decisions/christmas-event.md`.
    15 Dec–6 Jan UTC, Christmas snow weather, winter street look, serve
-   200 guests → Winter Lodge theme kept for good. Build with tests, check
-   on staging. Done when: the "Done when" line in that page. The LIVE
-   publish still needs his OK on screen (that step is not auto).
+   200 guests → Winter Lodge theme kept for good. WIP: BUILT AND TESTED
+   LOCALLY on 29 Nov (commits `954d3bd` `bb7a34d` `abc2047`, not pushed;
+   49 rule tests pass). Next: publish to dunnin-staging + staging-only
+   bindings commit, then Andreas tries it there — steps in that page,
+   "Build log → Left to do". Done when: the "Done when" line in that page.
+   The LIVE publish still needs his OK on screen (that step is not auto).
 2. [auto] Prep: on or after 2 Dec, read-only on the box: the tester
    feedback rows on live (the table behind Dev tools → 💬 FEEDBACK INBOX,
    SELECT only), who signed up and played, and a disk-growth reading
