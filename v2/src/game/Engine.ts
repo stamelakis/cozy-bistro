@@ -84,6 +84,7 @@ import {
   loadSavedShowFps,
   setSavedShowFps,
 } from "./GraphicsQuality";
+import { authGateStep, plotStep, staffReadyToReveal, STAFF_REVEAL_FALLBACK_MS } from "./openingRules";
 
 /** The tutorial step that opens a new restaurant's doors (it starts closed).
  * A saved step id: do not rename. */
@@ -2672,6 +2673,10 @@ export class Engine {
     for (let i = 0; i < 18; i++) {                 // up to ~2.7s
       serverGen = this.cloud.getResetGeneration();
       if (serverGen > 0) break;                    // gen landed — decide now
+      // The first full copy of the database is in: a missing game_reset row
+      // now means "no reset pending", not "not arrived yet". Without this
+      // every login paid the full 1.8 s below (loading-speed.md, option A).
+      if (this.cloud.isReady()) break;
       if (i >= 12) break;                          // no reset pending — don't dawdle
       await sleep(150);
     }
@@ -2749,16 +2754,23 @@ export class Engine {
       // restored (so seats exist — importing seated guests before that
       // walks the whole room out, see furnitureCloudReady), plus the staff
       // router + guest spawner constructed with a live cloud context.
-      // Polled with wall-clock-bounded backoff (~5s) so it never hangs.
-      const deadline = Date.now() + 6000;
+      // Polled, and bounded by the old fixed wait so it never hangs.
+      const deadline = Date.now() + STAFF_REVEAL_FALLBACK_MS;
       while (Date.now() < deadline) {
-        // Wait for the staff_actor rows to ACTUALLY be in the subscription
-        // cache, not merely for a restaurant id — lifting the veil before
-        // they land shows the default spawn positions, and hydrate would
-        // latch on the empty answer and never re-apply.
+        // Staff: wait for the SERVER'S ANSWER, not for a clock (the rule and
+        // why: openingRules.ts). Until 2 Dec 2026 this waited for at least
+        // one staff_actor row, so a restaurant without staff (every new one)
+        // sat here the full 6 s. With staff on the server it now also waits
+        // for the page's own figures (staffSyncDone): hydrating before they
+        // exist latches on "nobody to move" and the staff are then seen
+        // walking in from the door.
         if (this.furnitureCloudReady && this.router && this.spawner
             && this.cloud.hasRestaurantContext()
-            && this.cloud.listStaffActors().length > 0) break;
+            && staffReadyToReveal({
+              serverAnswered: this.cloud.isReady(),
+              serverStaff: this.cloud.listStaffActors().length,
+              localStaffBuilt: this.staffSyncDone,
+            })) break;
         await new Promise<void>((r) => { window.setTimeout(r, 80); });
       }
       // Apply it now — idempotent (once-latched, so the retry loop's later
@@ -3166,20 +3178,34 @@ export class Engine {
         // we've waited long enough: fall back to the picker so nobody's stranded.
         if (all.length > 0 || elapsed >= 16000) showPicker();
       };
-      if (ready()) { doEnter(false); return; }
-      let waited = 0;
-      const GRACE_MS = 6000;
+      // New account or returning player? Decided by the SERVER'S ANSWER, not
+      // by a clock (the rule and why: openingRules.ts). Until 2 Dec 2026 every
+      // new account waited a fixed 6 s here "in case the restaurant is still
+      // arriving". Once the first full copy of the database is in, a missing
+      // restaurant IS the answer: the account has none. The 6 s stay only as
+      // the way out when the server never answers. Do NOT turn this into
+      // "claim at once": taking a returning player for a new one empties their
+      // staff roster (enterGame, GHOST-STAFF GUARD).
+      let waitedMs = 0;
+      const TICK_MS = 100;
       const wait = (): void => {
         if (entered) return;
-        waited += 250;
-        if (ready()) { doEnter(false); return; }
-        // After the grace (a returning player's rows should have landed by now),
-        // treat it as a genuinely new player and auto-claim a random plot.
-        if (waited >= GRACE_MS) autoClaimOrPick(waited);
-        window.setTimeout(wait, 250);
+        const step = plotStep({
+          hasRestaurant: ready(),
+          serverAnswered: this.cloud.isReady(),
+          waitedMs,
+        });
+        if (step === "enter") { doEnter(false); return; }
+        if (step === "claim") autoClaimOrPick(waitedMs);
+        waitedMs += TICK_MS;
+        window.setTimeout(wait, TICK_MS);
       };
-      window.setTimeout(wait, 250);
+      wait();
     };
+
+    // Declared before afterAuthOnce, which clears both.
+    let gateTimer = 0;
+    let unsub: (() => void) | null = null;
 
     // Pre-build the modal HIDDEN so the silent detection window below
     // can decide whether the player is already authenticated. If
@@ -3199,7 +3225,7 @@ export class Engine {
       if (didAfterAuth) return;
       didAfterAuth = true;
       try { unsub?.(); } catch { /* ignore */ }
-      window.clearTimeout(timer);
+      window.clearTimeout(gateTimer);
       // Season reset FIRST — if a global wipe generation is pending, this
       // player self-wipes + reloads (under the veil) before we ever enter the
       // old restaurant. Only proceed into the game if no reset fired.
@@ -3214,25 +3240,46 @@ export class Engine {
       return;
     }
 
-    // Otherwise wait for the auth_record cache to land. Subscribe to
-    // the cloud's table-change notifications and KEEP listening even
-    // after the modal is shown — slow connections / cold maincloud
-    // can take >5s for the auth_record row to land, and we want a
-    // late arrival to auto-dismiss the modal instead of forcing the
-    // already-logged-in player to type credentials again. The 8s
-    // patience window (was 3s) just controls when the modal becomes
-    // visible if we haven't detected auth by then.
-    let timer = 0;
-    const unsub: () => void = this.cloud.subscribe(() => {
+    // Otherwise wait for the SERVER'S ANSWER (the rule and why:
+    // openingRules.ts). Until 2 Dec 2026 the form showed on a fixed 8 s
+    // clock: a visitor waited 8 s although the server had said "not logged
+    // in" after 1 s, and after a long graphics freeze a logged-in player saw
+    // the form flash by for seconds. Now: the first full copy of the database
+    // says who this browser is; logged in → straight on, not logged in → the
+    // form at once. The 8 s stay only as the way out for a server that never
+    // answers, counted in ticks of running time so a frozen page does not
+    // use them up.
+    //
+    // KEEP listening after the form is shown: on a slow connection the
+    // answer can come late, and a late "logged in" must dismiss the form
+    // instead of making the player type their password again.
+    let formShown = false;
+    let waitedMs = 0;
+    const TICK_MS = 100;
+    const check = (): void => {
       if (didAfterAuth) return;
-      if (this.cloud.isAuthenticated()) {
+      const step = authGateStep({
+        loggedIn: this.cloud.isAuthenticated(),
+        serverAnswered: this.cloud.isReady(),
+        waitedMs,
+      });
+      if (step === "enter") {
         modal.destroy();
         afterAuthOnce();
+      } else if (step === "show-login" && !formShown) {
+        formShown = true;
+        this.liftAuthVeil();
+        modal.show();
       }
-    });
-    timer = window.setTimeout(() => {
-      if (!didAfterAuth) { this.liftAuthVeil(); modal.show(); }
-    }, 8000);
+    };
+    unsub = this.cloud.subscribe(check);
+    const tick = (): void => {
+      if (didAfterAuth || formShown) return;
+      waitedMs += TICK_MS;
+      check();
+      gateTimer = window.setTimeout(tick, TICK_MS);
+    };
+    gateTimer = window.setTimeout(tick, TICK_MS);
   }
 
   /** Read the current building list from SpacetimeDB and have

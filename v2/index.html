@@ -91,20 +91,37 @@
       #app canvas {
         touch-action: none;
       }
+      /* The first screen. While the graphics card builds its programs the page
+         cannot draw or animate anything (24-37 s on a first visit before
+         2 Dec 2026, about 11 s since), so this is plain text that says so:
+         a frozen "Loading…" alone looked broken. Step B of
+         docs/decisions/loading-speed.md replaces it with a real loading
+         screen. */
       #loading {
         position: fixed;
         inset: 0;
         display: flex;
+        flex-direction: column;
         align-items: center;
         justify-content: center;
+        gap: 10px;
+        padding: 0 24px;
+        text-align: center;
         font-size: 18px;
+        opacity: 0.8;
+      }
+      #loading small {
+        font-size: 14px;
         opacity: 0.8;
       }
     </style>
   </head>
   <body>
     <div id="app"></div>
-    <div id="loading">Loading Cozy Bistro 3D…</div>
+    <div id="loading">
+      <div>Loading Cozy Bistro 3D…</div>
+      <small>Preparing the graphics. The first time takes a little longer.</small>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

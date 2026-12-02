@@ -5,10 +5,9 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
 
 ## Where things run
 - LIVE: https://cozy-bistro.com (GitHub Pages, repo stamelakis/cozy-bistro,
-  DNS at Papaki). Backend: SpacetimeDB `dunnin` on OUR Hetzner box,
-  wss://db.cozy-bistro.com (host baked in at build time: `CB_HOST`, see
-  vite.config.ts). Runbook, design and tests: `ops/backend/README.md`.
-  Installed 2026-11-22. (Jercy's ownsun.de box is gone.)
+  DNS at Papaki). Backend: SpacetimeDB `dunnin` on OUR Hetzner box since
+  2026-11-22 (Jercy's ownsun.de box is gone), wss://db.cozy-bistro.com (host baked in
+  at build time: `CB_HOST`, vite.config.ts). Runbook, design, tests: `ops/backend/README.md`.
 - STAGING: /staging/cozy-bistro-3d/ + `?env=staging` → DB `dunnin-staging`,
   built from the `staging` BRANCH. Keep it synced: push both branches in ONE
   command, `git push origin main main:staging` (step 5 below says why), and
@@ -23,17 +22,15 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
 3. Client: `$env:CB_BASE='/'; npm run build` in v2 (tsc must pass), commit,
    `git push origin main main:staging`; GitHub Actions deploys. Verify with
    `gh run watch` + compare the live `index-*.js` name to `v2/dist/assets/`.
-   The names match only for a build made in PowerShell: in Git Bash
-   `CB_BASE='/'` reaches the build as `C:/Program Files/Git/` and the
-   name differs (led to a wrong note here on 2026-11-23). Also check by content:
-   the served file's `Last-Modified` and a string new in the change.
+   The names match only for a build made in PowerShell (in Git Bash `CB_BASE='/'`
+   arrives as `C:/Program Files/Git/`). Also check by content: the served
+   file's `Last-Modified` and a string new in the change.
 4. Pages builds BOTH branches on any push; concurrent pushes cancel the first
    run — watch the LATEST run.
 5. Pages deploys a commit only ONCE. Pushing `main` and later `main:staging`
    at the same commit makes a second run that reports success and changes
-   nothing: /staging/ keeps the build from the first run (seen 2026-11-23).
-   So push both in one command, and check the staging page's `index-*.js`
-   name changed. If it did not, a new commit pushed to both fixes it.
+   nothing (seen 2026-11-23). So push both in one command, and check the staging
+   page's `index-*.js` name changed; if not, a new commit pushed to both fixes it.
 
 ## Gotchas (each one cost real time)
 - 🚨 `spacetime sql` (CLI v2.3) **UPDATE ignores the WHERE clause** — it
@@ -44,8 +41,7 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
 - New table columns: append LAST with `#[default(...)]` or publish aborts
   (mid-struct = manual migration). Option<String> uses `#[default(None::<String>)]`.
 - `init` runs once per DB lifetime: new scheduled tables need an idempotent
-  bootstrap reducer called manually after publish (pattern:
-  bootstrap_world_events, bootstrap_season_stamps).
+  bootstrap reducer called by hand after publish (see bootstrap_world_events).
 - `initMobileUI()` runs AFTER the Engine constructor (main.ts) — boot-time
   mobile checks must use `isMobileDevice()` from MobileUI, not body.cb-mobile.
 - UI widgets refreshed by the ~5Hz HUD tick must NOT rebuild DOM every tick:
@@ -57,7 +53,6 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
 - The browser pane can verify geometry/DOM on the live site via
   javascript_tool, but it registers as MOBILE (zero viewport) — simulate
   desktop by removing body.cb-mobile before measuring; it can't log in.
-
 - The server module cannot run `cargo test` (it only links inside
   SpacetimeDB). Its tests: `v2/spacetime/rules-tests/` (rule files by
   path), `npm run test:server` in `v2/`. Page rules: `npm run test:page`.
@@ -75,31 +70,32 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
   The order columns go through `guest_tick_rules::order_to_write_back`
   (tested). Rejected: re-reading the whole row (a wider change). Still
   open: `reserved_dish_tiers`, `docs/decisions/vanishing-plates.md`.
+- **The opening waits for the server's answer, not for a clock (2026-12-02):**
+  login form, a new account's plot and the staff reveal go by
+  `SpacetimeClient.isReady()`; the old 8/6/6 s stay only as the way out
+  (rules + tests: `v2/src/game/openingRules.ts`). New players start on Medium
+  (`START_QUALITY`). Rejected: deleting the waits (a returning player taken for
+  new loses the staff roster), a wall clock (a frozen page uses it up).
 - **Money rules are pure functions with tests (guest wishes, 2026-11-23):**
   `wish_rules.rs` decides and returns "what to write"; `restaurant_sim.rs`
-  only reads rows and applies it. The $60-a-game-day ceiling comes from
-  the pause (min 120 s) stamped on EVERY wish event in
-  `restaurant.last_wish_micros`; change a number there and a test fails.
-  Rejected: rules inline in the reducers (untestable on the PC), a
-  per-day counter (a second thing to reset).
+  only reads rows and applies it. The $60-a-game-day ceiling comes from the
+  pause (min 120 s) stamped on EVERY wish event in `restaurant.last_wish_micros`;
+  change a number there and a test fails. Rejected: rules inline in the
+  reducers (untestable on the PC), a per-day counter (a second thing to reset).
 - **Page code for a new server field goes in as "may be missing" first
-  (guest wishes, 2026-11-23):** an optional type for the new columns and
-  a cast for the new reducers let the page build with bindings from
-  before AND after the schema change, so the page code can sit on `main`
-  while the regenerated bindings wait for the server publish. Rejected:
-  committing the bindings early (a push would break the live page). The
-  optional types come out once server and bindings are live (done for
-  the wishes on 2026-11-28; the pattern is in commit `520a41c`).
+  (guest wishes, 2026-11-23):** an optional type for the new columns and a
+  cast for the new reducers let the page build with bindings from before AND
+  after the schema change, so it can sit on `main` while the regenerated
+  bindings wait for the server publish. Rejected: committing the bindings early
+  (a push would break the live page). Optional types come out once both are live (`520a41c`).
 - **Holiday event = a date check + a username-keyed table (Christmas
-  2026):** on between fixed UTC dates or while the admin test switch's
-  "on until" is in the future; progress in `holiday_progress` by
-  username (identity changes per device; resets must not take the
-  keepsake). Rejected: a scheduled start/stop job (bootstrap to forget),
-  keepsake as an achievement (wiped by resets), a money prize. Code says
-  "holiday", never "season" (= the reset cycle).
-- **Lives at `C:\Users\andre\Restaurant Game`, outside OneDrive, since
-  2026-11-22.** OneDrive couldn't sync code projects (3,607 sync problems on
-  2026-11-19). Backup is git + GitHub. Don't move it back into OneDrive.
+  2026):** on between fixed UTC dates or while the admin test switch's "on
+  until" is in the future; progress in `holiday_progress` by username (identity
+  changes per device; resets must not take the keepsake). Rejected: a
+  scheduled start/stop job (bootstrap to forget), keepsake as an achievement
+  (wiped by resets), a money prize. Code says "holiday", never "season" (= the reset cycle).
+- **Lives at `C:\Users\andre\Restaurant Game`, outside OneDrive (since 2026-11-22):**
+  OneDrive couldn't sync code projects (3,607 sync problems). Backup is git + GitHub. Don't move it back.
 - **Backend is self-hosted with a nightly prune and a hard disk cap
   (2026-11-22).** SpacetimeDB's log never shrinks by itself; that filled the
   previous host and the database was deleted without a backup. Rejected:
@@ -112,10 +108,9 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
   tutorial teaches it (nothing cooked). `docs/decisions/new-restaurant-autoshop.md`
 - **Staffing gates (0149af8):** no orders without an active waiter (barman for
   bar seats), no ticket/ingredients/restock without an active chef/barman, no
-  auto-shopping without auto_shop_enabled AND an active errand helper. The
-  H.14 ordering fallback is gated on roster presence — it exists for BUSY
-  staff, not ABSENT staff. Rejected: letting the 24/7 economy run unstaffed
-  (it silently drained wallets with zero sales).
+  auto-shopping without auto_shop_enabled AND an active errand helper. The H.14
+  ordering fallback is gated on roster presence: it is for BUSY staff, not ABSENT staff.
+  Rejected: letting the 24/7 economy run unstaffed (it drained wallets with zero sales).
 - **Litter is manual (0149af8):** pieces persist (cap 12) until the player
   taps ♻ (+$2, client drips claims every 2.6s; server claim_recycle cooldown
   2.5s). Rejected: passive auto-recycle income.
@@ -148,9 +143,8 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
 - `ops/loadtime/out/`, `edge-profile-*` (gitignored): results of the
   load-time scripts (real Edge; the browser pane mistimes while hidden).
   Safe to delete; the scripts remove their Edge profiles themselves.
-- `v2/spacetime/target` (~1.2 GB) and `v2/spacetime/rules-tests/target`
-  (~25 MB): Rust build caches, gitignored, safe to delete (the next build
-  takes a few minutes longer).
+- `v2/spacetime/target` (~1.2 GB) and `v2/spacetime/rules-tests/target` (~25 MB):
+  Rust build caches, gitignored, safe to delete (the next build takes minutes longer).
 
 ## Memory
 Deep per-feature history (dishware audit, resets, retention features, stats)

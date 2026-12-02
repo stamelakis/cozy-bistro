@@ -9,7 +9,9 @@ as a visitor who is not logged in).
 approved the "done when" line at the end of "Recommendation". Two
 steps in STATUS "Next": step A (quick fixes, new players start on
 Medium), then step B (loading screen, graphics built in the
-background). Nothing is built yet. C is not chosen.
+background). **Step A is built (2 Dec 2026, page only, on local `main`,
+not pushed): see "Step A, built and measured".** Step B is not built.
+C is not chosen.
 
 The question was: Faster opening: A, B or C? (the options are at the
 end; recommended: **B**, done in two steps with A first.)
@@ -291,6 +293,87 @@ moves; and a new account, an old account, a logged-out visitor and a
 phone-size window all still get in, with the staff not seen walking in
 from the door.
 
+## Step A, built and measured (2 Dec 2026)
+
+Page only (`v2/index.html`, `v2/src/game/GraphicsQuality.ts`,
+`v2/src/game/Engine.ts`, new `v2/src/game/openingRules.ts`). No server
+change. On local `main`, not pushed: it goes live with the next page
+push (STATUS, the live publish).
+
+**What changed**
+
+1. A player who never chose a quality starts on **Medium**
+   (`START_QUALITY`). A saved choice (Low, Medium or High) is kept.
+2. The three fixed waits now wait for **the server's answer**, which is
+   the moment the first full copy of the database has arrived
+   (`SpacetimeClient.isReady()`):
+   - login form: shown as soon as that copy says "this browser is not
+     logged in"; a logged-in player goes straight in and never sees the
+     form;
+   - a new account's plot: given as soon as that copy shows the account
+     has no restaurant;
+   - staff: the "Setting up" screen lifts when the page has built its
+     own staff figures and put them at the server's places, or at once
+     when the server says the restaurant has no staff.
+   The old 8 s, 6 s and 6 s are still there, only as the way out when
+   the server never answers. They are counted in running time, so a
+   frozen page does not use them up. The rules are small functions with
+   12 tests (`v2/tests/openingRules.test.mjs`, in `npm run test:page`).
+3. The first screen says "Loading Cozy Bistro 3D…" and under it
+   "Preparing the graphics. The first time takes a little longer."
+4. Not in the plan, same kind: the check for a pending season reset
+   waited up to 1.8 s at every login for a row that is usually not
+   there. It now also stops when the server's first copy is in.
+
+**Measured** (local copy, real Edge, empty profile, this PC with the
+GTX 1050 Ti; before = the numbers further up)
+
+| | Before | Now |
+|---|---|---|
+| First visit, scene ready | 24–37 s | 9.1–15.3 s over 9 runs, 7 of them within 13 s (13.9 and 15.3 s were the other two) |
+| First visit, login form | 8–9 s after the scene | 0.2–0.9 s after the scene |
+| Reload, login form | 8.4–8.8 s | 1.8–3.8 s over 8 runs |
+| "Create account" → in the restaurant | 15 s | 0.3–1.1 s over 7 sign-ups |
+| Logged-in player, reload | 12.8 and 15.6 s | 2.6–3.2 s |
+| Logged-in player, graphics memory emptied | 3.4 s of login form flashing by | no login form; in at 11.0–14.3 s |
+
+The first visit is not always within the 13 s of the "done when" line:
+the time is the graphics card building its programs, and it grows when
+the PC is busy (during the 15.3 s run other programs held the processor
+at about 80%; each graphics program took 1.2–1.6 s instead of
+0.8–1.3 s). Step B is what takes this wait off the screen.
+
+**The four ways in** (`node ways-in.mjs`, 15 checks, all passed in the
+last two runs; the first run failed on mistakes in the script itself)
+
+- New account: in the restaurant, own plot, no "pick a building".
+- Old account, same browser: after two reloads and after a reopen with
+  the graphics memory emptied, the same restaurant and the same three
+  staff, no login form, no "pick a building". At the moment the
+  "Setting up" screen lifted, every staff member stood at the server's
+  place and moved 0 in the next 3 s (positions read every 50 ms).
+- Old account, brand-new browser: logs in to its own restaurant, no
+  second plot is claimed. **But its staff are missing on that visit**
+  (3 runs): they are in the Staff list, yet no figure stands in the
+  restaurant and the server has no staff any more, still so 20 s
+  later. **The page from before step A does the same** (one run, an
+  account with one waiter: no figure and no server row 20 s after the
+  login), so this is older than step A and not part of it. The cause,
+  read from the code: right after such a login the page still holds an
+  empty game, removes the server's staff as "not in my list" (once per
+  visit, `Engine.ts`, "purging ghost staff_actor"), and only then
+  loads the saved game, without building the figures. A reload on that
+  browser should bring them back (the saved game is then in the
+  browser); not checked. Listed in STATUS as its own item.
+- Phone-size window (390×844, touch): login form shown, new account in
+  the restaurant, no errors.
+- Logged-out visitor: the timings above.
+
+**Not checked:** a real phone, another PC, a slow internet line (the
+local copy has none), a restaurant with a barman or an errand helper,
+a server that never answers (the fallback clocks are covered by tests
+only), live.
+
 ## Not in any option (small, for later)
 
 - The login background is a 2.8 MB PNG; as a JPG or WebP it would be
@@ -321,7 +404,17 @@ and write to `ops/loadtime/out/`, which is not in git):
   account.
 - `node profile.mjs <label> <address> <seconds>`: one load with the
   profiler on.
+- `node ways-in.mjs <label> <test address> <address>`: the four ways
+  in and the staff check (new account with three staff, two reloads,
+  reopen with the graphics memory emptied, the same account from a new
+  browser, a phone-size sign-up, a picture of the first screen). Prints
+  PASS/FAIL per check. **Local copy only**: it creates two test
+  accounts. The test address must serve a build that exposes the game
+  to the script: the same build command with
+  `$env:NODE_ENV='development'` and `--mode development`, in a second
+  temp folder on a second port (e.g. 5191).
 - `node summary.mjs out/<file>.json …`: prints the times.
+- One Edge script at a time (they share one control port).
 - Local copy: start the throwaway server and publish as in
   `new-restaurant-autoshop.md` ("Test notes for the next local run"),
   build the page from PowerShell with `$env:CB_BASE='/'`,

@@ -51,7 +51,8 @@ export const GRAPHICS_PRESETS: Record<GraphicsQuality, GraphicsPreset> = {
   // high = effectively all of a restaurant's lamps. HIGH IS HEAVY: ~56 active
   // lights is well past the count that froze weak GPUs (the GTX 1050 Ti) for
   // minutes while the lit-material shader compiled — fine on a modern GPU,
-  // a long one-time load stall on a weak one. That's the player's call.
+  // a long one-time load stall on a weak one. That's the player's call, which
+  // is why nobody STARTS on it (START_QUALITY below).
   low:    { pixelRatio: 1.0, sunShadows: false, furnitureShadows: false, placedLampPool: 0,  streetLampPool: 0,  stoveLightPool: 4 },
   medium: { pixelRatio: 1.5, sunShadows: true,  furnitureShadows: true,  placedLampPool: 24, streetLampPool: 6,  stoveLightPool: 6 },
   high:   { pixelRatio: 2.0, sunShadows: true,  furnitureShadows: true,  placedLampPool: 40, streetLampPool: 16, stoveLightPool: 8 },
@@ -59,14 +60,27 @@ export const GRAPHICS_PRESETS: Record<GraphicsQuality, GraphicsPreset> = {
 
 const STORAGE_KEY = "cozy-bistro.graphics-quality";
 
-/** Read the saved quality, defaulting to High for a clean install. A
- * returning player's saved pick (any of low/medium/high) always wins. */
+/** The quality a player gets who has not chosen one. Medium since 2 Dec 2026
+ * (Andreas's choice, docs/decisions/loading-speed.md): on High a first visit
+ * froze 24–37 s on a GTX 1050 Ti while the graphics card built its programs,
+ * on Medium about 11 s. High stays in the settings for whoever wants it. */
+export const START_QUALITY: GraphicsQuality = "medium";
+
+/** The quality for a saved value: the player's own pick (any of
+ * low/medium/high) always wins; no pick, or a broken value, gives the start
+ * quality. Pure, tested in tests/openingRules.test.mjs. */
+export function qualityFromSaved(raw: string | null): GraphicsQuality {
+  if (raw === "low" || raw === "medium" || raw === "high") return raw;
+  return START_QUALITY;
+}
+
+/** Read the saved quality. The pick is only saved when the player changes
+ * the setting, so a player who never touched it follows START_QUALITY. */
 export function getSavedGraphicsQuality(): GraphicsQuality {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw === "low" || raw === "medium" || raw === "high") return raw;
+    return qualityFromSaved(localStorage.getItem(STORAGE_KEY));
   } catch { /* private-mode storage — fall through */ }
-  return "high";
+  return START_QUALITY;
 }
 
 /** Persist the player's pick so the next session starts on the
