@@ -20,10 +20,6 @@ does not exist; the only live address is cozy-bistro.com.
 **In progress / unfinished:** nothing. The install is finished: the box
 leftovers (old scripts, old key, .bak copies, including two in
 `/opt/edu-admin`) were deleted on 29 Nov with Andreas's yes.
-- (Done 23 Nov, checked 28 Nov: the nightly job. It ran every night
-  24–28 Nov at 03:32 UTC, each run made a backup (26–28 MB) and brought
-  the database back up in about 4 s. 7 backups are kept; the two that
-  can't be opened have rotated out.)
 - (Done 23 Nov: backup key. The first key was deleted before it was stored
   anywhere, so `cozybistro-20261122-215020` and `-20261123-063649` cannot
   be opened; they rotate out by themselves. New pair made, backup
@@ -31,17 +27,6 @@ leftovers (old scripts, old key, .bak copies, including two in
   same signing keys). The private half is in Andreas's Bitwarden, entry
   `Cozy Bistro backup key (age)`; his stored copy was compared with the
   original before the PC file was deleted.)
-- (Done 23 Nov: staging. `dunnin` exists on `dunnin-staging` (checked on the
-  server), `main` and `staging` are at the same commit, and
-  /staging/cozy-bistro-3d/ serves a build for `wss://db.cozy-bistro.com`:
-  STAGING badge and "[SpacetimeDB] connected" seen in a browser. The first
-  staging push changed nothing for 4 hours: Pages deploys a commit only
-  once, see CLAUDE.md "Deploy pipeline" step 5.)
-
-- (Done 27 Nov: guest wishes, all three parts. Published 23 Nov, both
-  wishes seen paying on live on 27 Nov. Record:
-  `docs/decisions/guest-requests.md`, "Go-live, 23 Nov" and "Checked on
-  live, 27 Nov". The code tidy-up after go-live is done too, 28 Nov.)
 
 Leftover from the OneDrive move: the old folder
 `C:\Users\andre\OneDrive\Documents\Restaurant Game` is EMPTY. Its old lines
@@ -92,20 +77,11 @@ security change). Andreas can delete it in Explorer, or just leave it.
    main:staging` in one go, check both `index-*.js` names. Event stays
    off until 15 Dec. Target: by 12 Dec. Then a look on 15 Dec that it
    switched on by itself, and on 7 Jan that it ended. Done when: the
-   "Done when" line in the decision page.
-3. [auto] Build the "why is nothing happening" banner (Andreas chose A
-   on 2 Dec; `docs/decisions/tester-feedback.md`). Page only, no server
-   change: `v2/src/ui/ServiceAlertBanner.ts` also warns "no waiter",
-   "no chef" and "empty menu", each with a button to the right panel;
-   hidden while the tutorial runs; same delay and close button as the
-   plates warning. Commit on local `main`, do NOT push: it goes live
-   with the page push of #2. Done when: the rule that picks the line is
-   a pure function with a test (the page has no test runner yet; a
-   small node script is enough), `npm run build` passes, and on a local
-   run each of the three lines is seen, its button opens the right
-   panel, and no banner shows during the tutorial or in a staffed
-   restaurant with a menu.
-4. [auto] (after #2) Fix "plates vanish after use" (Andreas chose A
+   "Done when" line in the decision page. This push also takes the
+   "why is nothing happening" banner live (built 2 Dec, `c43df82`,
+   on local `main` only): after it, look at the live page once with a
+   restaurant that has no waiter.
+3. [auto] (after #2) Fix "plates vanish after use" (Andreas chose A
    and approved this line, 29 Nov; `docs/decisions/vanishing-plates.md`).
    The plate note survives the guest tick's write-back, as a rule with
    a test, after a look at why the page changes plate counts by
@@ -115,6 +91,19 @@ security change). Andreas can delete it in Explorer, or just leave it.
    shows, washing makes them clean again and the total stays the same
    over 10 visits with the page open; then on staging Andreas sees
    plates being washed. Live needs his separate OK.
+4. [you: approve] Look into drinks without a barman. On the page every
+   drink is made "at the bar", and a new restaurant has no barman, so
+   the drink the tutorial asks for may never be served. Seen while
+   building the banner, not looked into. Done when: it is known whether
+   a tier-1 restaurant serves a drink, with a local run as proof, and
+   if not, 2–3 options are in `docs/decisions/`. (The banner has no
+   "no barman" line either; that belongs to the same answer.)
+5. [you: approve] Two small screen fixes seen on the way
+   (`docs/decisions/tester-feedback.md`, "Seen on the way"): on a phone
+   the bottom bar's Recipes button brings the sheet up as a bare title
+   bar; on PC the Recipes dropdown jumps over the top bar half a second
+   after opening (may be the test browser's size; check first). Done
+   when: both open properly on a local run, phone and PC size.
 
 **Waiting on Andreas:**
 - **Try the Christmas event on staging again** (about 10 minutes, PC):
@@ -156,7 +145,7 @@ security change). Andreas can delete it in Explorer, or just leave it.
 
 **Known problems:**
 - Plates vanish after use (found 29 Nov, NOT fixed, every guest; fix
-  chosen, Next #4): a used plate never comes back dirty. Staging ran
+  chosen, Next #3): a used plate never comes back dirty. Staging ran
   down to 0 plates; guests still eat and pay. LIVE on 2 Dec:
   `dishware_pool` has no rows at all.
 - Leftover guests ate free: fixed on STAGING (`6b10c28`), still on
@@ -188,12 +177,17 @@ security change). Andreas can delete it in Explorer, or just leave it.
   starts from zero.
 - Tester-facing: litter no longer pays passively and unstaffed restaurants
   earn/spend nothing — intentional, but expect "is this a bug?" feedback.
+  The banner (`c43df82`) now says why, once it is live (with Next #2).
+  It was checked on a local run only; the bar cases and the old plates
+  and ingredient lines with their new buttons were checked by tests,
+  not on screen.
 - Minor, by design: greet/stir/bus badges hide while visiting; critic sweep
   averages ~1/hour so it's rarely seen live (admin 🧪 EVENT TESTS can force it).
 - The browser-pane verification trick can't log in on the live site, so
   in-game flows there are verified by Andreas, not me.
 
 ## History
+- 2026-12-02: "Why is nothing happening" banner built (option A). The warning banner now also says "No waiter on shift", "No chef on shift" and "Your menu is empty", each line with its own button (Staff, Staff, Recipes); never before login or during the tutorial. The rule is a function with 19 tests (`npm run test:page`, new), build passes. Local run with a throwaway database: no banner in the tutorial, all three lines 2.5 s after Skip, each single line and its button, no banner when staffed with a menu, ✕ and phone size. Two unplanned changes: on PC the banner sits under the top bar, and it hides while Staff, Pantry or Recipes is open. Page only, NOT pushed: goes live with the next page push. Record: `docs/decisions/tester-feedback.md`, "Built, 2 Dec". c43df82
 - 2026-12-02: First reading after the testers were told (read-only on live and the box). Feedback inbox empty, no new account since 23 Nov, no sign-up attempt since the 29 Nov post; the one outside player skipped the tutorial and left after 10 minutes without a guest. Disk 216 MB (3%), first real trim on 30 Nov. Corrected: the live log folder is `2000003`, live is awake about 19 h a day. Summary and options A/B/C: `docs/decisions/tester-feedback.md`.
 - 2026-11-29: Leftover guests fixed (Next #2). A guest who sat down while the server could not build an order ate one dish, paid nothing and was not counted: the guest tick wrote its older copy of the row over the order saved a moment before. Now a small rule decides (`guest_tick_rules.rs`: never replace a saved order with an empty one). 7 new tests, 56 pass, 3 fail with the old behaviour. Local server: old code, 3 such guests left unpaid; new code, 3 such guests (recipe list emptied, then refilled) each ate both dishes, paid 2200 cents and were counted. Published to `dunnin-staging` 16:41:37 UTC with no data change; the staging restaurant was asleep, so no guest has run through it there yet. LIVE not touched. Found on the way: plates vanish (Known problems). 6b10c28
 - 2026-11-29: Testers told the game is back. Andreas posted a SHORT Discord message himself (back at cozy-bistro.com, everyone starts from zero, sign up again, use 💬 Feedback), not the long draft; Patch 12/13 notes were not posted (he found the long version unimportant). The long draft stays in `docs/decisions/discord-back.md` for reference.
