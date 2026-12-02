@@ -66,7 +66,8 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
    after it and see the chef and the CLOSED door. And the faster
    opening, steps A and B (`6a34e4f`, `5f35015`): time one first visit
    on live after it (`node ops/loadtime/visitor.mjs`) and type in the
-   login form while the bar moves. And the staff fix (`de82ccf`).
+   login form while the bar moves. And the staff fix (`de82ccf`) and
+   the saved-game fix (`8a233fa`).
 3. [auto] (after #2) Fix "plates vanish after use" (Andreas chose A
    and approved this line, 29 Nov; `docs/decisions/vanishing-plates.md`).
    The plate note survives the guest tick's write-back, as a rule with
@@ -89,18 +90,16 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
    bar; on PC the Recipes dropdown jumps over the top bar half a second
    after opening (may be the test browser's size; check first). Done
    when: both open properly on a local run, phone and PC size.
-6. [auto] The account's saved game is overwritten by an empty one
-   after a login on a browser that has shown the login page before
-   (found 2 Dec, **approved by Andreas on 3 Dec**;
-   `docs/decisions/loading-speed.md`, "Staff after a login from
-   another browser"). Page only: a logged-out
-   page saves nothing; after a login, a browser that holds only an
-   untouched empty game takes the account's saved game whatever its
-   size, and never sends the empty one to the server. Done when: a
-   rule with tests; on a local server a login on a browser that showed
-   the login page before shows the account's staff, and the server's
-   saved game still has them 3 minutes later; `node ways-in.mjs`
-   still passes.
+6. [you: approve] Leftovers seen while fixing the saved game
+   (`docs/decisions/loading-speed.md`, "The saved game after such a
+   login"), page and test script only: (a) sign-up never stores the
+   account's name in the browser, so a first login elsewhere waits 5 s
+   for the saved game; (b) logging out and into a DIFFERENT account in
+   the same browser was never looked at; (c) `ways-in.mjs` can look
+   for the new restaurant too early on a slow PC (one run of two
+   failed that way). Done when: (a) the saved game arrives in under
+   2 s after such a login on a local server, (b) is tried and written
+   down, (c) three runs in a row pass.
 
 **Waiting on Andreas:**
 - **Drinks (B chosen): is the "done when" line right?** It is in
@@ -148,12 +147,12 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
 - Staff missing after a login from another browser or PC: fixed on
   local `main` (`de82ccf`) for a browser that never opened the game;
   still so on LIVE until the page push in Next #2.
-- NOT fixed (found 2 Dec, Next #6): after a login on a browser that
-  has shown the login page before, a young account's saved game
-  (before day 10, tier 1) is never loaded (no staff shown) and within
-  two minutes an empty game is saved over it on the server. Local
-  copy, one run; the first browser still holds the real game. Not
-  tried on live; that code is from June and is live.
+- After a login on a browser that has shown the login page before, a
+  young account's saved game was never loaded and an empty game was
+  saved over it on the server: fixed on local `main` (`8a233fa`),
+  still so on LIVE until the page push in Next #2. Not healed by the
+  fix: a browser or account the old page already left with an empty
+  game that was played on (nobody reported one).
 - A first visit froze 24–37 s: fixed on local `main` (steps A and B,
   longest stop now 0.5–0.7 s on this PC), still so on LIVE until the
   page push in Next #2. Not checked on a phone or another PC.
@@ -196,6 +195,7 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
   averages ~1/hour so it's rarely seen live.
 
 ## History
+- 2026-12-03: The account's saved game is no longer overwritten by an empty one after a login (was Next #6; page only, `8a233fa`, not pushed). Measured first on the old page: a browser that had shown the login page held an empty game, the young account's saved game was never loaded, and 185 s after the login both copies on the server had no staff. Now, as rules in `v2/src/game/savedGameRules.ts` (27 tests): a logged-out page saves nothing, an empty game nobody played is not a saved game, and a page that holds only its empty start takes the account's saved game and never sends its own over it. Checked in real Edge on a local server: chef and both waiters shown, the server's saved game whole 185 s later and after a reload; `npm run test:page` 112 pass; `ways-in.mjs` (now 20 checks) passed 20 of 20 on its second run, the first run failed at its first step on a slow PC. Details: `docs/decisions/loading-speed.md`, "The saved game after such a login".
 - 2026-12-03: Andreas approved the fix for "saved game overwritten by an empty one after a login" with its "done when" line (Next #6, now `[auto]`). Nothing built yet.
 - 2026-12-02: Staff stay after a login from another browser or PC (was Next #6; page only, not pushed). Measured first on the old page: such a page holds an empty game until the account's saved game arrives 5.4 s after "Log in"; 0.6 s after the login its clean-up of leftover staff removed all three staff from the server, and when the saved game came nobody built the figures. A reload brought them back. Now a small rule (`v2/src/game/staffRosterRules.ts`, 19 new tests, 85 pass, type check clean): the clean-up waits while the page's list is empty and the server has staff; the saved game's figures are built and put at the server's places; the "Setting up" screen waits for them (up to 14 s, only while a saved game is on its way). `node ways-in.mjs`, now 17 checks, all pass on a local server with real Edge: after such a login chef and both waiters stand in place when the screen lifts (6.4 s after "Log in") and the server keeps all three, also 20 s later; new account, two reloads, reopen, phone size pass. NOT covered, found on the way and bigger: on a browser that has shown the login page before, a young account's saved game is never loaded and is overwritten by an empty one (new Next #6, waits for Andreas). Not checked: a real second PC or phone, a barman or errand helper, live. Record: `docs/decisions/loading-speed.md`, "Staff after a login from another browser". de82ccf
 - 2026-12-02: Faster opening, step B built (was Next #6; page only, not pushed). The page no longer waits, frozen, for the graphics card: before each picture it checks that everything on screen is ready and otherwise skips the 3D picture for that frame (`v2/src/scene/ProgramGate.ts`); the programs are handed over 2 at a time, the people-model measuring and texture sending are spread over frames, the first picture is drawn in about twenty slices. A real loading screen with a bar; with the login form up it shrinks to a strip at the bottom (`v2/src/ui/LoadingCover.ts`). Rules in `v2/src/game/graphicsWarmupRules.ts`, 22 new tests, 66 pass, type check clean. Local copy, real Edge, empty profile, 6 runs: longest stretch without a new frame on a first visit 0.48–0.70 s (step A: 9–15 s), login form at 1.1–2.4 s, the 3D picture behind it at 8.2–8.7 s; reload: form 0.4–0.6 s, picture 2.3–2.4 s. Typing in the form while the bar moves works at PC and phone size (pictures taken). `node ways-in.mjs`: 15 checks pass. The "1 s" line is met in 6 of 6 runs, with a small margin: building the scene is one piece of script of 0.5–0.7 s, once 1.05 s on a busier PC. Rejected after measuring: all programs at once (3 s stop), the first picture in one frame (0.6–0.8 s, sometimes 3–4 s). Not checked: a real phone, another PC or graphics card, a browser without background building, live. New script `ops/loadtime/trace.mjs`. Record: `docs/decisions/loading-speed.md`, "Step B, built and measured". 5f35015
