@@ -2557,6 +2557,18 @@ export class GuestSpawner {
     return this.registry.getResolvedSeatSlots(true).filter((s) => s.chairUid != null);
   }
 
+  /** Functional seats split into table seats and bar stools. The server
+   * lets a waiter take orders at tables and a barman at the bar, so the
+   * "no waiter" warning needs to know which kind the room has. */
+  getSeatKindCounts(): { table: number; bar: number } {
+    let table = 0, bar = 0;
+    for (const s of this.listFunctionalSeats()) {
+      if (s.atBar) bar += 1;
+      else table += 1;
+    }
+    return { table, bar };
+  }
+
   /** Every functional seat that's currently unclaimed (free + clean
    * + not in-flight). Used by the taste-driven picker to score
    * candidates. */

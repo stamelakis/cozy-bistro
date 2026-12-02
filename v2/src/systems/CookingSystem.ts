@@ -68,6 +68,20 @@ export class CookingSystem {
     });
   }
 
+  /** How many dishes on the menu are food (a chef cooks them) and how many
+   * are drinks (made at the bar). Feeds the "why is nothing happening"
+   * banner; cheap enough for the HUD tick. */
+  getMenuCounts(): { food: number; drinks: number } {
+    let food = 0, drinks = 0;
+    for (const id of this.menuRecipeIds) {
+      const r = recipes.find((rr) => rr.id === id);
+      if (!r) continue;
+      if (r.category === "drink") drinks += 1;
+      else food += 1;
+    }
+    return { food, drinks };
+  }
+
   getMenuRecipeIdsSnapshot(): string[] {
     return this.menuRecipeIds.slice();
   }

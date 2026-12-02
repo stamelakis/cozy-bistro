@@ -634,6 +634,9 @@ export class PantryModal {
     }
   }
 
+  /** The warning banner steps aside while this is up. */
+  get isOpen(): boolean { return this.root.style.display !== "none"; }
+
   show(): void {
     this.refresh();
     this.root.style.display = "flex";

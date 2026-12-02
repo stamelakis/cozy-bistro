@@ -58,6 +58,9 @@ export class StaffModal {
     this.panel = new StaffPanel(scroll, game);
   }
 
+  /** The warning banner steps aside while this is up. */
+  get isOpen(): boolean { return this.root.style.display !== "none"; }
+
   show(opts?: { highlight?: StaffRole }): void {
     // setVisible also starts the tiles' live model portraits (idle animation).
     this.panel.setVisible(true);

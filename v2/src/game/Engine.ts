@@ -23,7 +23,7 @@ import { ExpandModal } from "../ui/ExpandModal";
 import { ExpandWidget } from "../ui/ExpandWidget";
 import { FloorSelector } from "../ui/FloorSelector";
 import { CameraControls } from "../ui/CameraControls";
-import { setMobileInGame, isMobileDevice } from "../ui/MobileUI";
+import { setMobileInGame, isMobileDevice, openMobileRecipesSheet } from "../ui/MobileUI";
 import { VisitMode } from "../ui/VisitMode";
 import { StockStatusWidget } from "../ui/StockStatusWidget";
 import { ServiceAlertBanner } from "../ui/ServiceAlertBanner";
@@ -803,9 +803,22 @@ export class Engine {
     });
     // Prominent top-screen banner shown when a shortage is actually BLOCKING
     // service (0 clean plates/glasses, or an ingredient out with nothing on the
-    // way). Overlay on document.body; its fix button opens the Pantry.
-    this.serviceAlert = new ServiceAlertBanner(this.game, (target) =>
-      target === "staff" ? this.staffModal.show({ highlight: "errand" }) : this.pantryModal.show());
+    // way), or when nobody can take orders / cook / the menu is empty. Overlay
+    // on document.body; each line's button opens the panel that fixes it.
+    // The callbacks run on the HUD tick, long after tutorial + spawner exist.
+    this.serviceAlert = new ServiceAlertBanner(this.game, {
+      isTutorialRunning: () => this.tutorial.active || !this.game.tutorialDone,
+      getSeatCounts: () => this.spawner?.getSeatKindCounts() ?? { table: 0, bar: 0 },
+      isFixPanelOpen: () => this.staffModal.isOpen || this.pantryModal.isOpen || this.menuPanel.isOpen,
+      // PC: sit just under the top bar (at the old fixed 96px it covered the
+      // bar's Recipes / Staff tiles). Mobile keeps its own layout.
+      getTopPx: () => this.isMobileUi() ? null
+        : Math.round(this.topStrip.root.getBoundingClientRect().bottom + 8),
+    }, (alert) => {
+      if (alert.target === "staff") this.staffModal.show(alert.staffRole ? { highlight: alert.staffRole } : undefined);
+      else if (alert.target === "recipes") this.openRecipesPanel();
+      else this.pantryModal.show();
+    });
     this.sidebar.addSeparator();
     this.stockWidget = new StockStatusWidget(this.sidebar.body, this.game);
     // Staff management moved OUT of the cramped sidebar into its own popup (the
@@ -3405,6 +3418,21 @@ export class Engine {
     }
     el.style.display = el.dataset.cbBaseDisplay ?? "";
     onOpen?.();
+  }
+
+  /** OPEN the Recipes panel (never close it): the warning banner's "Open
+   * Recipes" button. On PC the panel is a hidden dropdown, so a plain toggle
+   * would shut it when it is already up. */
+  private openRecipesPanel(): void {
+    const el = this.menuPanel.root;
+    if (document.body.classList.contains("cb-mobile")) {
+      openMobileRecipesSheet(); // a bottom sheet there
+      this.menuPanel.expand();  // the sheet alone can come up as a bare title bar
+    } else if (el.style.display === "none") {
+      this.toggleDock(el, "center", () => this.menuPanel.expand());
+    } else {
+      this.menuPanel.expand();
+    }
   }
 
   /** Patch A — the timer tray's data provider (~5 Hz). Reads the SERVER-

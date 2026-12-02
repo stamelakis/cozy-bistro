@@ -68,6 +68,13 @@ export function closeMobileSheets(): void {
   closeAllSheets();
 }
 
+/** Open the Recipes sheet (open, never toggle shut): the warning banner's
+ * "Open Recipes" button on a phone. No-op when it is already up. */
+export function openMobileRecipesSheet(): void {
+  if (sheetEl("recipes")?.classList.contains("cb-open")) return;
+  toggleSheet("recipes");
+}
+
 /** Long-press → tooltip. Native `title=` tooltips (the manage panel is full of
  * them — Expand/grant/boost hints, staff work-status, etc.) never appear on
  * touch. On mobile a ~450 ms press on any element carrying a title pops the text

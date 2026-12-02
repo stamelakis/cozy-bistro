@@ -57,6 +57,14 @@ export class MenuPanel {
   private ci = 0; // course index (0..4)
   private di = 0; // dish index within the course
 
+  /** Expanded and on screen. The warning banner steps aside while this is up.
+   * On a phone the panel is a sheet that stays expanded while parked
+   * off-screen, so there it counts as open only with the sheet up (cb-open). */
+  get isOpen(): boolean {
+    if (this.collapsed || this.root.style.display === "none") return false;
+    return !document.body.classList.contains("cb-mobile") || this.root.classList.contains("cb-open");
+  }
+
   /** Programmatic open — the sidebar's 🍽 Recipes shortcut. */
   expand(): void {
     this.setCollapsed(false);

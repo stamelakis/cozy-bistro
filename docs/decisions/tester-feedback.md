@@ -1,7 +1,9 @@
 # Tester feedback, first reading (2 Dec 2026)
 
-Status: DECIDED. **Andreas chose A on 2 Dec 2026** (the banner only).
-Building it is in `STATUS.md` under "Next". Everything below was read on 2 Dec 2026, 09:55–10:05 UTC,
+Status: DECIDED and BUILT. **Andreas chose A on 2 Dec 2026** (the banner
+only). It is built and committed on local `main` (not pushed; it goes
+live with the next page push), see "Built, 2 Dec" at the end.
+Everything in the reading below was read on 2 Dec 2026, 09:55–10:05 UTC,
 with SELECT and by reading logs. Nothing was changed, published or sent.
 
 ## Short version
@@ -173,3 +175,67 @@ About a week after the next Discord post: the same three readings
 (`feedback`, `auth_record` without the password column, and
 `df -m /opt/cozy-bistro/data`). The live log folder is
 `/opt/cozy-bistro/data/replicas/2000003`.
+
+## Built, 2 Dec (option A)
+
+Page only: no server change, nothing published, nothing pushed.
+
+**What the player sees.** A red banner under the top bar, about 2.5 s
+after the problem starts:
+- "No waiter on shift — guests can't order." → button **Open Staff**
+  (the Waiter hire button pulses)
+- "No chef on shift — nothing gets cooked." → **Open Staff** (Chef)
+- "Your menu is empty — guests have nothing to order." → **Open Recipes**
+
+One problem: the line, a one-line tip and its button. Several: a short
+list, every line with its own button (before, the banner had one button
+for all lines). ✕ hides it until the set of problems changes.
+
+**When it stays away.** Before login, during the tutorial (also while
+the first-visit guide is up), with the doors CLOSED (staffing and menu
+lines only), and while Staff, Pantry or Recipes is open, so it never
+covers the panel its own button opened.
+
+**The rule** is `v2/src/ui/serviceAlertRules.ts`, a function with no
+screen code, tested by `npm run test:page` in `v2/` (19 tests, plain
+node). It follows the server's staffing rules (`has_active_role`): a
+benched member does not count; a bar-only room run by a barman is not
+told to hire a waiter; a drinks-only menu with a barman is not told to
+hire a chef.
+
+**Two things changed that were not in the plan**, both found on screen:
+1. On PC the banner now sits just under the top bar. At its old fixed
+   place it covered the bar's Recipes and Staff buttons. This moves the
+   plates and ingredient warnings too. The phone layout is unchanged.
+2. The banner steps aside while Staff, Pantry or Recipes is open.
+
+**Checked on a local run** (throwaway database in memory, test account,
+PC size 1600x900 and phone size; pictures in `banner-shots/`):
+- Tutorial running, no staff, no menu: no banner.
+- Tutorial skipped: all three lines 2.5 s later.
+- Only the waiter missing / only the chef missing / only the menu empty:
+  that one line; its button opened Staff / Staff / Recipes.
+- Chef + waiter + 2 dishes: no banner, also after a reload (it never
+  appeared in 30 s).
+- ✕ hid it; firing the waiter brought it back with the new set.
+- Phone: banner fits the width; Open Recipes brings the sheet up open.
+- No errors in the browser console.
+
+**Not checked on screen:** the bar cases (they need tier 2; tests only),
+and the old plates / ingredient lines with their new per-line buttons
+(tests only; their texts and targets are unchanged).
+
+**Seen on the way, not changed:**
+- An empty menu can only happen to a NEW restaurant: the game refuses to
+  remove the last dish. So the menu line is for the player who skips the
+  tutorial, exactly the case of 23 Nov.
+- On a phone, the bottom bar's own Recipes button brings the sheet up as
+  a bare title bar that must be tapped again (`ensureExpanded` in
+  `MobileUI.ts` clicks the header, not the title). The banner's button
+  opens it properly.
+- At 1600x900 the Recipes dropdown jumps to the very top of the screen
+  about half a second after opening and covers the top bar. Same from
+  the bar's own Recipes button. It may be the test browser's size.
+- Every drink is made "at the bar" on the page, so a tier-1 restaurant
+  (no barman yet) may never serve the drink the tutorial asks the player
+  to add. Not looked into.

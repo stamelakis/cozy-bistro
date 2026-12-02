@@ -59,8 +59,8 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
   desktop by removing body.cb-mobile before measuring; it can't log in.
 
 - The server module cannot run `cargo test` (it only links inside
-  SpacetimeDB). Tests live in `v2/spacetime/rules-tests/`, which includes
-  database-free rule files by path: `npm run test:server` in `v2/`.
+  SpacetimeDB). Its tests: `v2/spacetime/rules-tests/` (rule files by
+  path), `npm run test:server` in `v2/`. Page rules: `npm run test:page`.
 - A page built before a schema change cannot read the upgraded server
   (empty restaurant, "Tried to read 65536 byte(s)"). Publish the server
   and push the regenerated page back to back; never commit regenerated
