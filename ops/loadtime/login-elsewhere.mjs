@@ -1,13 +1,18 @@
 // What happens after a login from another browser: sign up, hire a chef and
 // two waiters, then log in to that account from a second, new Edge profile.
 // Prints the staff on the page and on the server (at once, 20 s later, after
-// a reload) and the page's own log lines about staff and saved games.
-// usage: node login-elsewhere.mjs <label> <test address> [shell]
+// a reload), the staff in the server's SAVED GAME for the account (both
+// copies, account_save and player_save; with "shell" also 3 minutes after
+// the login) and the page's own log lines about staff and saved games.
+// usage: node login-elsewhere.mjs <label> <test address> [shell [saved-game file]]
 //   shell = the second browser first shows the login page and is reloaded,
 //           as a browser that has opened the game before (logged out).
+//   saved-game file = also put this file into the browser as its saved game
+//           before the login (v2/tests/fixtures/logged-out-page-save.json is
+//           what a logged-out page wrote there until 3 Dec 2026).
 // Local copy only: it creates a test account. The test address must serve
 // the development build (see docs/decisions/loading-speed.md, "Measuring again").
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
@@ -58,6 +63,13 @@ const STATE = `JSON.stringify((() => {
     restaurantId: e ? String(e.cloud.getMyRestaurantId()) : null,
     members: e ? ['chef', 'waiter', 'barman', 'errand'].flatMap(r => e.game.staff.getMembers(r).map(x => [x.id, r, fig(x.id)])) : null,
     server: e ? e.cloud.listStaffActors().map(a => [a.memberId, a.role, +a.x.toFixed(2), +a.z.toFixed(2), a.state]) : null,
+    // Staff ids in the server's saved game for this account, and in the browser's own copy.
+    saved: e ? (() => {
+      const ids = (row) => { if (!row) return null; try { return (JSON.parse(row.data).staffMembers || []).map(m => m.id).sort(); } catch { return 'unreadable'; } };
+      const u = localStorage.getItem('cozy-bistro.username');
+      return { account: ids(u ? e.cloud.getAccountSave(u) : null), player: ids(e.cloud.identity ? e.cloud.getPlayerSave(e.cloud.identity) : null) };
+    })() : null,
+    browser: (() => { const s = localStorage.getItem('cozy-bistro-3d-save'); if (!s) return null; try { const j = JSON.parse(s); return { chars: s.length, staff: (j.staffMembers || []).length, playSeconds: j.totalPlaySeconds }; } catch { return 'unreadable'; } })(),
     keep: window.__keep || [], marks: window.__cbm && window.__cbm.marks, veils: window.__cbm && window.__cbm.veils,
   };
 })())`;
@@ -78,6 +90,7 @@ try {
   await sleep(3000);
   out.before = JSON.parse(await b.cdp.eval(STATE));
   console.log("A members", JSON.stringify(out.before.members), "server", JSON.stringify(out.before.server));
+  console.log("A saved game on the server:", JSON.stringify(out.before.saved));
 } finally { await b.close(); }
 await sleep(2000);
 
@@ -95,16 +108,31 @@ try {
     await waitFor(b.cdp, "!window.__old && !!window.__cbm", 30000, "reloaded login page");
     await waitFor(b.cdp, loginForm, 120000, "login form again");
     await sleep(1000);
-    console.log("B shell save in this browser:", await b.cdp.eval(`(() => { const s = localStorage.getItem('cozy-bistro-3d-save'); return s ? s.length + ' chars, staff ' + JSON.stringify((JSON.parse(s).staffMembers || []).length) : 'none'; })()`));
+    const shell = await b.cdp.eval(`localStorage.getItem('cozy-bistro-3d-save')`);
+    console.log("B what the logged-out page left in this browser:", shell ? shell.length + " chars, staff " + (JSON.parse(shell).staffMembers || []).length + ", play seconds " + JSON.parse(shell).totalPlaySeconds : "nothing");
+    if (shell) writeFileSync(join(here, "out", label + "-logged-out-save.json"), shell);
+    out.loggedOutSave = shell ? shell.length : null;
+    if (process.argv[5]) {
+      // A browser in which a page from BEFORE 3 Dec 2026 left its empty game:
+      // put that file into the browser's storage and open the game again.
+      const old = readFileSync(process.argv[5], "utf8");
+      await b.cdp.eval(`localStorage.setItem('cozy-bistro-3d-save', ${JSON.stringify(old)})`);
+      await b.cdp.eval("window.__old = true"); await b.cdp.send("Page.reload", {});
+      await waitFor(b.cdp, "!window.__old && !!window.__cbm", 30000, "reloaded login page");
+      await waitFor(b.cdp, loginForm, 120000, "login form again");
+      await sleep(1000);
+      console.log("B put an old page's empty game into this browser:", await b.cdp.eval(`(localStorage.getItem('cozy-bistro-3d-save') || '').length`), "chars");
+    }
   }
   await b.cdp.eval(fillAndSubmit("login", "Log in"));
+  const loginAt = Date.now();
   await sleep(6000);
-  await waitFor(b.cdp, `(() => { const e = window.__cozyBistro3D; return !!e && e.cloud.getMyRestaurantId() != null && e.game.staff.getMembers('waiter').length === 2 && ${veilSettled}; })()`, 90000, "old restaurant on the new browser");
+  await waitFor(b.cdp, `(() => { const e = window.__cozyBistro3D; return !!e && e.cloud.getMyRestaurantId() != null && e.game.staff.getMembers('waiter').length === 2 && ${veilSettled}; })()`, 40000, "old restaurant with its staff on the new browser");
   out.atOnce = JSON.parse(await b.cdp.eval(STATE));
   await sleep(20000);
   out.later = JSON.parse(await b.cdp.eval(STATE));
-  console.log("B at once: members", JSON.stringify(out.atOnce.members), "server", out.atOnce.server.length);
-  console.log("B 20 s later: members", JSON.stringify(out.later.members), "server", JSON.stringify(out.later.server));
+  console.log("B at once: members", JSON.stringify(out.atOnce.members), "server", out.atOnce.server.length, "saved game", JSON.stringify(out.atOnce.saved));
+  console.log("B 20 s later: members", JSON.stringify(out.later.members), "server", JSON.stringify(out.later.server), "saved game", JSON.stringify(out.later.saved));
   console.log("submit at", out.later.marks.submit, "veils", JSON.stringify(out.later.veils));
   for (const l of out.later.keep) console.log(l[0], l[1], l[2]);
   // A picture with the dialogs out of the way.
@@ -114,12 +142,19 @@ try {
   }
   await sleep(1500);
   { const r = await b.cdp.send("Page.captureScreenshot", { format: "png" }); writeFileSync(join(here, "out", label + "-login-elsewhere.png"), Buffer.from(r.data, "base64")); }
+  if (process.argv[4] === "shell") {
+    // Is the account's saved game still on the server 3 minutes after the login?
+    const left = 185000 - (Date.now() - loginAt);
+    if (left > 0) await sleep(left);
+    out.after3min = JSON.parse(await b.cdp.eval(STATE));
+    console.log("B", Math.round((Date.now() - loginAt) / 1000), "s after the login: members", out.after3min.members.length, "server staff", out.after3min.server.length, "saved game", JSON.stringify(out.after3min.saved), "browser", JSON.stringify(out.after3min.browser));
+  }
   // Does a reload on that browser bring them back?
   await b.cdp.eval("window.__old = true"); await b.cdp.send("Page.reload", {});
   await waitFor(b.cdp, "!window.__old && !!window.__cbm", 30000, "reloaded page");
   await waitFor(b.cdp, veilSettled, 90000, "restaurant after reload");
   await sleep(8000);
   out.reload = JSON.parse(await b.cdp.eval(STATE));
-  console.log("B after a reload: members", JSON.stringify(out.reload.members), "server", JSON.stringify(out.reload.server));
+  console.log("B after a reload: members", JSON.stringify(out.reload.members), "server", JSON.stringify(out.reload.server), "saved game", JSON.stringify(out.reload.saved), "browser", JSON.stringify(out.reload.browser));
 } finally { await b.close(); }
 writeFileSync(join(here, "out", label + "-login-elsewhere.json"), JSON.stringify(out, null, 1));

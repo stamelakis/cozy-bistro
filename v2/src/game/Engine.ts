@@ -88,6 +88,7 @@ import {
 } from "./GraphicsQuality";
 import { authGateStep, plotStep, staffReadyToReveal, STAFF_REVEAL_FALLBACK_MS } from "./openingRules";
 import { ghostStaffStep, staffFiguresReady, staffRevealLimitMs } from "./staffRosterRules";
+import { isUntouchedEmptyGame, mayWriteBrowserSave } from "./savedGameRules";
 import { PICTURE_WAIT_LIMIT_MS } from "./graphicsWarmupRules";
 
 /** The tutorial step that opens a new restaurant's doors (it starts closed).
@@ -471,10 +472,23 @@ export class Engine {
     // returning player who logs in on a second machine would silently
     // start over with an empty restaurant while their real save sat
     // untouched in the DB.
-    const wasFreshStart = !savedState;
+    //
+    // "Fresh" also means: the browser holds only the EMPTY game a logged-out
+    // page left there (savedGameRules.isUntouchedEmptyGame; pages before
+    // 3 Dec 2026 wrote one whenever the login page was left). Such a browser
+    // used to count as one with a game of its own, and a young account's
+    // saved game was then never loaded after the login. A game with any sign
+    // of play in it is a real game and is kept.
+    const wasFreshStart = isUntouchedEmptyGame(savedState);
     this.wasFreshStart = wasFreshStart;
     this.game = new Game(savedState);
     this.saver = new SaveSystem(this.game);
+    // What may be written into the browser's storage: savedGameRules.ts.
+    this.saver.mayWrite = () => mayWriteBrowserSave({
+      loggedInThisVisit: this.loggedInThisVisit,
+      holdsOnlyEmptyStart: this.cloud.holdsOnlyEmptyStart(),
+      serverHasSavedGame: this.cloud.accountHasReadableSavedGame(),
+    });
     // Cloud sync to SpacetimeDB Maincloud (cozy-bistro-andre). Runs in
     // parallel with the local save; if the network is down the game
     // continues working from localStorage.
@@ -2693,6 +2707,11 @@ export class Engine {
    * season-reset (a fresh player is already clean, so we skip the self-wipe). */
   private wasFreshStart = false;
 
+  /** A player was logged in on this page at some point since it opened
+   * (set when the login gate is passed, never unset). Until then the page
+   * writes nothing into the browser's storage: it holds nobody's game. */
+  private loggedInThisVisit = false;
+
   /**
    * Season reset. If the server's global reset generation is ahead of the one
    * this browser last processed, a player who HAS a restaurant (cloud OR local)
@@ -3291,6 +3310,7 @@ export class Engine {
     const afterAuthOnce = (): void => {
       if (didAfterAuth) return;
       didAfterAuth = true;
+      this.loggedInThisVisit = true;
       try { unsub?.(); } catch { /* ignore */ }
       window.clearTimeout(gateTimer);
       // The login form is gone: if the graphics are still being prepared,

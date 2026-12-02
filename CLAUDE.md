@@ -64,12 +64,10 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
   test always pass `--server http://127.0.0.1:3000`.
 
 ## Decisions (do not undo casually)
-- **The guest tick's write-back must not undo what a helper saved
-  (2026-11-29):** `tick_guest_state` writes the row back from its older
-  copy (`..g`); `auto_place_next_course` writes the same row in between.
-  The order columns go through `guest_tick_rules::order_to_write_back`
-  (tested). Rejected: re-reading the whole row (a wider change). Still
-  open: `reserved_dish_tiers`, `docs/decisions/vanishing-plates.md`.
+- **The guest tick's write-back must not undo what a helper saved (2026-11-29):** `tick_guest_state`
+  writes the row back from its older copy (`..g`); `auto_place_next_course` writes the same row in between.
+  The order columns go through `guest_tick_rules::order_to_write_back` (tested). Rejected: re-reading the
+  whole row (a wider change). Still open: `reserved_dish_tiers`, `docs/decisions/vanishing-plates.md`.
 - **The 3D picture is held back until the graphics card is ready (2026-12-02):**
   `scene/ProgramGate.ts` hands programs over 2 at a time, skips `render` until the visible
   ones are built, draws the first picture in slices (rules: `game/graphicsWarmupRules.ts`).
@@ -82,12 +80,14 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
 - **An empty staff list on the page proves nothing about the server's staff (2026-12-02):**
   the leftover-staff clean-up waits while the list is empty and the server has staff; a saved game put in
   after a login rebuilds the figures (`game/staffRosterRules.ts`, tested). Rejected: the fresh-start flag.
-- **Money rules are pure functions with tests (guest wishes, 2026-11-23):**
-  `wish_rules.rs` decides and returns "what to write"; `restaurant_sim.rs`
-  only reads rows and applies it. The $60-a-game-day ceiling comes from the
-  pause (min 120 s) stamped on EVERY wish event in `restaurant.last_wish_micros`;
-  change a number there and a test fails. Rejected: rules inline in the
-  reducers (untestable on the PC), a per-day counter (a second thing to reset).
+- **An empty game nobody played is not a saved game (2026-12-03):** a logged-out page saves nothing; a page
+  that still holds only its empty start takes the account's saved game, whatever its size, and never sends its
+  own over one (`game/savedGameRules.ts`, tested). Rejected: "no save in the browser = new", a check only when sending.
+- **Money rules are pure functions with tests (guest wishes, 2026-11-23):** `wish_rules.rs` decides and
+  returns "what to write"; `restaurant_sim.rs` only reads rows and applies it. The $60-a-game-day ceiling
+  comes from the pause (min 120 s) stamped on EVERY wish event in `restaurant.last_wish_micros`; change a
+  number there and a test fails. Rejected: rules inline in the reducers (untestable on the PC), a per-day
+  counter (a second thing to reset).
 - **Page code for a new server field goes in as "may be missing" first
   (guest wishes, 2026-11-23):** an optional type for the new columns and a
   cast for the new reducers let the page build with bindings from before AND

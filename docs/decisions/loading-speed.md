@@ -573,8 +573,121 @@ log in:
   real game and saves it again when it is opened.
 
 This is a second fault with its own cause (which saved game wins after
-a login) and it changes saved data, so it was not touched: its own
-item in STATUS, waiting for Andreas's OK.
+a login) and it changes saved data, so it was not touched on 2 Dec.
+**Andreas approved the fix on 3 Dec: see "The saved game after such a
+login" below.**
+
+### The saved game after such a login (fixed 3 Dec 2026)
+
+Page only, on local `main`, not pushed.
+
+**Measured once more on the page from before this fix** (local server,
+real Edge, `node login-elsewhere.mjs before <address> shell`, an
+account with a chef and two waiters):
+
+- The logged-out page left its empty game in the browser: 4,237
+  characters, no staff, game clock at 0 s.
+- Right after the login: empty Staff list. The server's saved game
+  still had the three staff.
+- 185 s after the login: empty Staff list, and **both copies of the
+  server's saved game without staff**. The empty game went to the
+  server right after the opening dialogs were closed ("Skip" opens the
+  doors, and opening the doors saves). By then the browser's copy had
+  65 s on its clock, so it no longer looked like a game nobody played.
+- After a reload: still empty.
+
+**The cause**, three things together:
+
+1. A logged-out page saved its empty game when it was left: into the
+   browser, and to the server under the visitor's nameless identity.
+2. "Is this browser new?" was answered by "there is no saved game in
+   it", so point 1 made every browser that had shown the login page
+   look used.
+3. A used browser takes the account's saved game only when that is big
+   (day 10 or tier 2). For a young restaurant the page's own game wins
+   and is sent to the server.
+
+**The fix** (`v2/src/game/savedGameRules.ts`, 27 tests in
+`v2/tests/savedGameRules.test.mjs`):
+
+1. **A logged-out page saves nothing**, neither into the browser nor to
+   the server. Nothing is lost: the game clock does not run while the
+   login page is up.
+2. **An empty game nobody played does not count as a saved game**:
+   clock at 0, day 1, no extension, no staff, guide not started, no
+   ratings, no history. This also covers browsers in which the old
+   page already left its empty game (one test reads the real file such
+   a page wrote, `v2/tests/fixtures/logged-out-page-save.json`).
+3. **A page that still holds only its empty start** takes the
+   account's saved game whatever its size. Until it has, it writes
+   nothing into the browser, and when it is asked to save to the
+   server it takes the account's saved game instead of sending its
+   own. Before the server's first answer it sends nothing. When the
+   account has no saved game (a new account), the page's game is the
+   account's first one and is sent as before.
+4. A browser with a real game keeps it, by the old rule (it gives way
+   only when it is a day-1 game and the account's is day 10 or tier 2).
+
+**Rejected:** keeping "no saved game in the browser = new browser"
+(the cause). Checking only at the moment of sending whether the game
+looks empty: a minute after the login its clock has run (the 65 s
+above), so the page remembers instead that it started empty and has
+neither taken a saved game nor sent its own. A guard on the server:
+this item is page only; the server's own guard protects big saved
+games only.
+
+**Checked** (local server, real Edge, the fixed build)
+
+- `npm run test:page`: 112 pass (27 new), type check clean. The tests
+  cover the fault itself, a browser with a real game, a new account, a
+  reload, a logged-out page, a server that has not answered yet and a
+  saved game on the server that cannot be read.
+- `node login-elsewhere.mjs after-old <address> shell
+  ../../v2/tests/fixtures/logged-out-page-save.json`: the logged-out
+  page left **nothing** in the browser; the old page's empty game was
+  then put in by hand. After the login: chef and both waiters on the
+  Staff list and standing (saved game taken 7.9 s after "Log in",
+  screen lifted at 8.3 s). 20 s later, 185 s after the login (dialogs
+  closed with "Skip", as in the failing run) and after a reload: three
+  staff on the page, three on the server, and **the server's saved
+  game has the same three in both copies**. Picture:
+  `loading-shots/staff-browser-that-showed-login-before-fixed.jpg`.
+- `node login-elsewhere.mjs after-new <address>` (a browser that never
+  opened the game, as on 2 Dec): saved game taken 7.0 s after "Log
+  in", all three staff on the page and the server, saved game whole.
+- `node ways-in.mjs`: now 20 checks, three of them new ("B2": a
+  logged-out page leaves nothing in the browser; a login on a browser
+  that holds the old page's empty game shows the three staff standing;
+  the server's saved game still has them after the page saved).
+  **Two runs: the first failed 10 of 20, the second passed all 20.**
+  - Second run: new account in 4.7 s, other browser's screen lifted
+    6.7 s after "Log in", the B2 browser's 5.6 s after, phone 6.7 s.
+  - First run: its very first step looked for the new restaurant
+    before it existed (the script waits for "the last loading screen
+    ended more than 4 s ago", and here the FIRST screen had ended 5.3 s
+    before the click on "Create account"). So the chef was hired into
+    nothing, the account had two staff instead of three, and every
+    check that counts three failed. The checks that do not count them
+    passed. The page was right even then: both waiters stood in the
+    other browser and in the B2 browser, nobody was removed, and the
+    saved game held both in both copies. In that run the page's own
+    5 s wait for the saved game took 15.7 s (its quarter-second timers
+    ran three times slower), which points at a busy PC, not at the
+    rule. Why the PC was slow is not known. The script's first wait is
+    left as it is (listed as a follow-up).
+
+**Not covered**
+
+- A browser the old page damaged further: an empty game whose clock
+  has run (someone logged in there on the old page and saw the empty
+  restaurant) counts as a real game and stays. The same for an account
+  whose saved game on the server was already replaced by an empty one.
+  Nobody has reported this; on live only two accounts exist.
+- If taking the account's saved game fails halfway, the page saves
+  nothing to the server for that visit (the safe side). Not seen.
+- Logging out and into a DIFFERENT account in the same browser (below).
+- Live: the fix is on local `main` and goes live with the next push
+  (STATUS, Next #2).
 
 **Seen on the way, not changed**
 
@@ -626,12 +739,21 @@ and write to `ops/loadtime/out/`, which is not in git):
   in and the staff check (new account with three staff, two reloads,
   reopen with the graphics memory emptied, the same account from a new
   browser with its staff in place and still on the server 20 s later,
-  a phone-size sign-up, a picture of the first screen). Prints
-  PASS/FAIL per check, 17 in all. **Local copy only**: it creates two test
+  the same from a browser that showed the login page before, with the
+  server's saved game still whole after the page saved, a phone-size
+  sign-up, a picture of the first screen). Prints
+  PASS/FAIL per check, 20 in all. **Local copy only**: it creates two test
   accounts. The test address must serve a build that exposes the game
   to the script: the same build command with
   `$env:NODE_ENV='development'` and `--mode development`, in a second
   temp folder on a second port (e.g. 5191).
+- `node login-elsewhere.mjs <label> <test address> [shell [saved-game
+  file]]`: one account with three staff, then a login from a second
+  browser; prints the staff on the page, on the server and in the
+  server's saved game at once, 20 s later and after a reload. With
+  `shell` the second browser shows the login page first and the saved
+  game is read again 3 minutes after the login (about 6 minutes in
+  all). **Local copy only**, same test address as `ways-in.mjs`.
 - `node trace.mjs <label> <address> <seconds> [min ms]`: one load with
   the browser's own trace on. Lists every piece of work longer than
   the minimum (300 ms) with its process and thread: for a stop that

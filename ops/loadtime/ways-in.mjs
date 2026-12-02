@@ -17,10 +17,14 @@
 //     every staff figure in place when the screen lifts, and the server
 //     still has all of them 20 s later (the "staff missing after a login
 //     from another browser" case).
+//  B2. the same account logs in from a browser that showed the login page
+//     before and holds the empty game an older page left there: a logged-out
+//     page now leaves nothing; the account's staff are on the list and
+//     standing; the server's saved game still has them after the page saved.
 //  C. a phone-size window with touch: sign-up gets into the game.
 //  D. a picture of the first screen (the script file is held back).
 // Results: out/<label>-ways-in.json and out/<label>-*.png
-import { writeFileSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
@@ -82,6 +86,12 @@ const STATE = `JSON.stringify((() => {
     restaurantId: e ? String(e.cloud.getMyRestaurantId()) : null,
     members: e ? ['chef', 'waiter', 'barman', 'errand'].flatMap(r => e.game.staff.getMembers(r).map(x => [x.id, r])) : null,
     server: e ? e.cloud.listStaffActors().map(a => [a.memberId, a.role, +a.x.toFixed(2), +a.z.toFixed(2), a.state]) : null,
+    // Staff ids in the server's saved game for this account (its two copies).
+    saved: e ? (() => {
+      const ids = (row) => { if (!row) return null; try { return (JSON.parse(row.data).staffMembers || []).map(x => x.id).sort(); } catch { return 'unreadable'; } };
+      const u = localStorage.getItem('cozy-bistro.username');
+      return { account: ids(u ? e.cloud.getAccountSave(u) : null), player: ids(e.cloud.identity ? e.cloud.getPlayerSave(e.cloud.identity) : null) };
+    })() : null,
     marks: m && m.marks, veils: m && m.veils, trace: window.__staffTrace || [],
     log: m ? m.log.filter(l => /auto-claim|BuildingPick|restaurant .* (arrived|resolved)|season-reset|hydrateFromCloud|\\[Load\\]|error/i.test(l[2])) : [],
     tail: m ? m.log.slice(-40) : [],
@@ -202,6 +212,53 @@ try {
   report["B new browser"].info = { screenLiftedAt: lift.liftAt ?? null, firstStaffFigureAt: firstStaff ? firstStaff[0] : null, serverStaffAtOnce: s.server.length, serverStaff20sLater: later.server.length, figures20sLater, purged: later.tail.concat(later.log).filter(l => /purging ghost/.test(l[2])).length };
   check("B old account, new browser: the server still has the staff, at once and 20 s later", ids(s.server) === ids(before.server) && ids(later.server) === ids(before.server) && figures20sLater === 3, report["B new browser"].info);
   await shot(b.cdp, "b-old-account-new-browser");
+} finally { await b.close(); }
+
+// ---- B2. the same account from a browser that showed the login page before
+// Until 3 Dec 2026 a logged-out page wrote its empty game into the browser
+// when it was left. Such a browser did not count as new, a young account's
+// saved game was never loaded there, and the empty game was sent to the
+// server over it (docs/decisions/loading-speed.md).
+const dirB2 = join(here, "edge-profile-" + label + "-b2");
+b = await launch(dirB2);
+try {
+  await b.cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: TRACE });
+  await b.cdp.send("Page.navigate", { url: devUrl });
+  await waitFor(b.cdp, loginForm, 120000, "login form");
+  await sleep(1000);
+  await reload(b.cdp);
+  await waitFor(b.cdp, loginForm, 120000, "login form again");
+  await sleep(1000);
+  const left = await b.cdp.eval(`(localStorage.getItem('cozy-bistro-3d-save') || '').length`);
+  check("B2 a logged-out page leaves no saved game in the browser", left === 0, { characters: left });
+  // The browser of a player who opened the game before this fix: it holds
+  // the empty game an older page wrote (the real file, kept with the tests).
+  const oldEmptyGame = readFileSync(join(here, "..", "..", "v2", "tests", "fixtures", "logged-out-page-save.json"), "utf8");
+  await b.cdp.eval(`localStorage.setItem('cozy-bistro-3d-save', ${JSON.stringify(oldEmptyGame)})`);
+  await reload(b.cdp);
+  await waitFor(b.cdp, loginForm, 120000, "login form, old empty game in the browser");
+  await sleep(1000);
+  await b.cdp.eval(fillAndSubmit("login", "Log in"));
+  await sleep(6000);
+  await waitFor(b.cdp, `(() => { const e = window.__cozyBistro3D; return !!e && e.cloud.getMyRestaurantId() != null && e.game.staff.getMembers('waiter').length === 2 && ${veilSettled}; })()`, 40000, "old restaurant with its staff, browser that showed the login page before");
+  const s = JSON.parse(await b.cdp.eval(STATE));
+  const lift = staffAfterLift(s);
+  const standing = lift.lifted ? lift.staff.filter(x => x.atLift[0] != null).length : 0;
+  check("B2 browser that showed the login page before: the account's staff on the list and standing", s.restaurantId === before.restaurantId && s.members.length === 3 && standing === 3 && !s.pickModal, { restaurantId: s.restaurantId, staff: s.members.length, standing, serverStaff: s.server.length });
+  // Closing the first dialogs sends the page's game to the server ("Skip"
+  // opens the doors). Before the fix that was the empty game.
+  for (let i = 0; i < 6; i++) {
+    const clicked = await b.cdp.eval(`(() => { const x = [...document.querySelectorAll('button')].find(q => q.offsetParent !== null && /^(Later|Got it|Skip)/.test(q.textContent.trim())); if (x) { x.click(); return x.textContent.trim(); } return null; })()`);
+    if (!clicked) break; await sleep(700);
+  }
+  await b.cdp.eval(`(() => { try { window.__cozyBistro3D.cloud.cloudSaveNow(); } catch {} return true; })()`);
+  await sleep(20000);
+  const later = JSON.parse(await b.cdp.eval(STATE));
+  const want = JSON.stringify(before.members.map(m => m[0]).sort());
+  const copies = [later.saved.account, later.saved.player].filter(c => c != null);
+  report["B2 login page shown before"] = { marks: s.marks, veils: s.veils, log: s.log, after: lift, savedAtOnce: s.saved, saved20sLater: later.saved };
+  check("B2 browser that showed the login page before: the server's saved game still has the staff after the page saved", copies.length > 0 && copies.every(c => JSON.stringify(c) === want) && later.server.length === 3, { savedGame: later.saved, serverStaff: later.server.length });
+  await shot(b.cdp, "b2-login-page-shown-before");
 } finally { await b.close(); }
 
 // ---- C. phone-size window with touch ------------------------------------

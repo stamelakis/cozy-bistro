@@ -218,6 +218,13 @@ export class SaveSystem {
    * re-wrote slot 1 before the page unloaded. Never unset (the page reloads). */
   static suspended = false;
 
+  /** Engine sets this. Asked before EVERY write into the browser's storage
+   * (the rule: savedGameRules.mayWriteBrowserSave). A logged-out page writes
+   * nothing: until 3 Dec 2026 it wrote its empty game on the way out, and
+   * every browser that had shown the login page looked like one with a game
+   * of its own, so the account's saved game was not loaded after the login. */
+  mayWrite: (() => boolean) | null = null;
+
   /** Erase EVERY save slot + the active-slot pointer. Used by the season reset,
    * where clearing only the "active" slot let another slot's save survive and
    * restore/backfill the old restaurant. */
@@ -290,6 +297,9 @@ export class SaveSystem {
     // Season reset in progress — do NOT resurrect the save we just deleted.
     // Both the async worker save and the beforeunload saveNowSync land here.
     if (SaveSystem.suspended) return;
+    // A logged-out page, or one that holds only its empty start while the
+    // account's saved game waits on the server: nothing is written.
+    if (this.mayWrite && !this.mayWrite()) return;
     try {
       localStorage.setItem(slotKey(this.activeSlot), json);
       this.saveCount += 1;

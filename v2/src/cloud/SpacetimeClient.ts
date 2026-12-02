@@ -19,6 +19,7 @@
 import type { Game } from "../game/Game";
 import { HOLIDAY_EVENT_ID, HOLIDAY_UNAVAILABLE, isHolidayOn, type HolidayState } from "../game/HolidayEvent";
 import type { SaveSystem } from "../game/SaveSystem";
+import { holdsOnlyEmptyStart, sendToServerStep, takeAccountsSavedGame } from "../game/savedGameRules";
 import type { SaveGameState } from "../data/types";
 
 /** Public shape of one placed_furniture row as seen by client
@@ -432,8 +433,10 @@ export class SpacetimeClient {
    * HUD count. Started in afterConnect; cleared in destroy. */
   private heartbeatTimer: number | null = null;
   private wired = false;
-  /** True iff the engine booted without a local save in the active slot.
-   * Set by Engine before connect(). When the subscription resolves the
+  /** True iff the engine booted without a local save in the active slot, or
+   * with the untouched empty game a logged-out page left there
+   * (savedGameRules.isUntouchedEmptyGame). Set by Engine before connect().
+   * When the subscription resolves the
    * player's restaurant and finds a cloud save_snapshot, this flag tells
    * us it's safe to auto-load that snapshot into localStorage + reload
    * — there's no local progress to overwrite. Cross-device login (the
@@ -443,6 +446,14 @@ export class SpacetimeClient {
   /** Latch — flips true the first time we auto-load a cloud save so a
    * subsequent table mutation doesn't trigger a reload loop. */
   private cloudAutoLoadTriggered = false;
+  /** The page started empty and has since sent its game to the server as the
+   * account's, because the server held none (savedGameRules.sendToServerStep).
+   * From then on the server's copy is THIS page's game and must not be
+   * "taken" back over what the player did since. */
+  private ownGameSent = false;
+  /** The account's saved game on the server is not JSON. Nothing can be taken
+   * from it, and it must not block this player's saves for ever. */
+  private savedGameUnreadable = false;
   /** Engine sets this. Called right after the account's saved game has been
    * put into the RUNNING page (maybeAutoLoadCloudSave: in place, no reload).
    * What the page built from the game it held before must then be built
@@ -546,7 +557,7 @@ export class SpacetimeClient {
       `║ >> getCanonical  : ${canonStr}   <- what the build will LOAD`,
       `║ my player_save   : ${mineStr}`,
       `║ local game       : day ${this.game.day.getDayNumber()} / tier ${this.game.getLuxuryTier()}`,
-      `║ wasFreshStart=${this.wasFreshStart}  latch=${latch}  loaded=${this.cloudAutoLoadTriggered}`,
+      `║ startedEmpty=${this.wasFreshStart}  latch=${latch}  loaded=${this.cloudAutoLoadTriggered}  ownSent=${this.ownGameSent}`,
       `║ all account_saves: ${allAccts.join("  |  ") || "(NONE in cache)"}`,
       `║ all auth_records : ${allAuth.join("   ") || "(none)"}`,
       "╚═════════════════════════════════════════════════════",
@@ -562,6 +573,44 @@ export class SpacetimeClient {
    * over. */
   setWasFreshStart(fresh: boolean): void {
     this.wasFreshStart = fresh;
+  }
+
+  /** The page still holds only the empty game it started with: no saved game
+   * was put in, no new plot claimed, nothing of its own sent yet. Such a game
+   * is nobody's (the rules: game/savedGameRules.ts). */
+  holdsOnlyEmptyStart(): boolean {
+    return holdsOnlyEmptyStart({
+      startedEmpty: this.wasFreshStart,
+      tookSavedGameOrNewPlot: this.cloudAutoLoadTriggered,
+      ownGameSent: this.ownGameSent,
+    });
+  }
+
+  /** The saved game the server holds for the account this browser is logged
+   * in as. Unlike getCanonicalSave it asks the SERVER which account that is
+   * (auth_record) before it falls back on the name kept in the browser: that
+   * name is written a moment after the login lands, and sign-up never writes
+   * it at all. */
+  private savedGameOfMyAccount(): { data: string; dayNumber: number; luxuryTier: number } | null {
+    if (!this.conn || !this.identity) return null;
+    let username: string | null = null;
+    try {
+      for (const a of this.conn.db.auth_record.iter()) {
+        if (identityEquals(a.identity, this.identity)) { username = a.username; break; }
+      }
+    } catch { /* table not wired yet */ }
+    username = username ?? this.myUsername();
+    if (username) {
+      const acct = this.getAccountSave(username);
+      if (acct && acct.data) return acct;
+    }
+    const mine = this.getPlayerSave(this.identity);
+    return mine && mine.data ? mine : null;
+  }
+
+  /** The server holds a saved game for this account that can be read. */
+  accountHasReadableSavedGame(): boolean {
+    return !this.savedGameUnreadable && this.savedGameOfMyAccount() != null;
   }
 
   /** If the engine started on a truly fresh device (no localStorage)
@@ -601,6 +650,7 @@ export class SpacetimeClient {
       JSON.parse(snap.data);
     } catch (e) {
       console.warn("[SpacetimeDB] cloud save is unparseable; not auto-loading.", e);
+      this.savedGameUnreadable = true;
       return;
     }
     const slot = this.saver.getActiveSlot();
@@ -4500,9 +4550,15 @@ export class SpacetimeClient {
       if (mySave && mySave.data) {
         const localDay = this.game.day.getDayNumber();
         const localTier = this.game.getLuxuryTier();
-        const localIsShell = localDay <= 1 && localTier <= 1;
-        const cloudSubstantial = mySave.dayNumber >= 10 || mySave.luxuryTier >= 2;
-        if (this.wasFreshStart || (localIsShell && cloudSubstantial)) {
+        // Which game wins: savedGameRules.ts. A page that holds only its
+        // empty start takes the account's saved game WHATEVER ITS SIZE; a
+        // browser with a real game of its own keeps it.
+        const take = takeAccountsSavedGame({
+          holdsOnlyEmptyStart: this.holdsOnlyEmptyStart(),
+          pageDay: localDay, pageTier: localTier,
+          savedDay: mySave.dayNumber, savedTier: mySave.luxuryTier,
+        });
+        if (take) {
           console.log(`[SpacetimeDB] post-login — loading ${acct ? "account_save" : "player_save"} (day ${mySave.dayNumber}/tier ${mySave.luxuryTier} over local day ${localDay}/tier ${localTier})`);
           this.maybeAutoLoadCloudSave({ data: mySave.data }, true);
         }
@@ -5024,17 +5080,22 @@ export class SpacetimeClient {
       if (mySave && mySave.data) {
         const localDay = this.game.day.getDayNumber();
         const localTier = this.game.getLuxuryTier();
-        const localIsShell = localDay <= 1 && localTier <= 1;
-        const cloudSubstantial = mySave.dayNumber >= 10 || mySave.luxuryTier >= 2;
-        console.log(`[SpacetimeDB] found cloud player_save — day ${mySave.dayNumber}, tier ${mySave.luxuryTier} ($${mySave.money}); local day ${localDay}/tier ${localTier} (shell=${localIsShell}, cloudSubstantial=${cloudSubstantial})`);
-        // Pull the cloud save on a fresh device, OR when this device is sitting
-        // on a day-1 SHELL while a substantial cloud save exists under our
-        // identity. The shell case is the reconnect-via-token path (reopening
+        // Which game wins: savedGameRules.ts.
+        const take = takeAccountsSavedGame({
+          holdsOnlyEmptyStart: this.holdsOnlyEmptyStart(),
+          pageDay: localDay, pageTier: localTier,
+          savedDay: mySave.dayNumber, savedTier: mySave.luxuryTier,
+        });
+        console.log(`[SpacetimeDB] found cloud player_save — day ${mySave.dayNumber}, tier ${mySave.luxuryTier} ($${mySave.money}); local day ${localDay}/tier ${localTier} (emptyStart=${this.holdsOnlyEmptyStart()}, take=${take})`);
+        // Pull the cloud save on a fresh device (also one that holds only the
+        // empty game a logged-out page left behind), OR when this device is
+        // sitting on a day-1 SHELL while a substantial cloud save exists under
+        // our identity. The shell case is the reconnect-via-token path (reopening
         // incognito doesn't call login(), so loadCloudSaveAfterLogin never runs)
         // plus incognito's shared storage keeping a stale shell alive past
         // wasFreshStart. A returning player with a real local game is left
         // alone; they can still use SlotsModal "Load from cloud".
-        this.maybeAutoLoadCloudSave({ data: mySave.data }, this.wasFreshStart || (localIsShell && cloudSubstantial));
+        this.maybeAutoLoadCloudSave({ data: mySave.data }, take);
       } else {
         console.log(`[SpacetimeDB] restaurant ${this.restaurantId} exists but no player_save yet`);
       }
@@ -5468,26 +5529,33 @@ export class SpacetimeClient {
    * per-identity player_save table (visit mode reads this one). */
   private publishCloud(json: string): void {
     if (!this.conn) return;
-    // Cross-device DATA-LOSS GUARD — a FRESH-START session that has NOT loaded
-    // a cloud save must never overwrite an EXISTING cloud save with MORE
-    // progress. The race: we booted fresh (incognito / new device) before the
-    // login reducer transferred the restaurant + player_save to us, so the real
-    // tier-5 save never loaded and we're running a day-1 shell. A day-rollover
-    // or tab-close cloudSaveNow would then write that shell over the real save —
-    // exactly the "InPrivate shows tier 1" report. Block the write, and pull the
-    // real save instead (reloads into it when the tab isn't already closing).
-    if (this.wasFreshStart && !this.cloudAutoLoadTriggered && this.identity) {
-      const existing = this.getCanonicalSave();
-      if (existing && existing.data) {
-        const curDay = this.game.day.getDayNumber();
-        const curTier = this.game.getLuxuryTier();
-        if (existing.dayNumber > curDay || existing.luxuryTier > curTier) {
-          console.warn(`[SpacetimeDB] BLOCKED cloud save: fresh shell (day ${curDay}/tier ${curTier}) would regress cloud save (day ${existing.dayNumber}/tier ${existing.luxuryTier}). Pulling the real save instead.`);
-          this.maybeAutoLoadCloudSave({ data: existing.data });
-          return;
-        }
-      }
+    // WHAT MAY BE SENT: savedGameRules.sendToServerStep (tested).
+    //  - A logged-out page sends nothing: it holds nobody's game. (It used to
+    //    publish its empty game under its anonymous identity on the way out.)
+    //  - A page that still holds only the empty game it started with never
+    //    sends it over the account's saved game. It takes that one instead.
+    //    Until 3 Dec 2026 this only held back a game with a LOWER day or tier,
+    //    and only on a browser with no saved game at all: a young restaurant
+    //    (day 1, tier 1) on a browser that had shown the login page before
+    //    lost its saved game, staff list and all, within two minutes.
+    const emptyStart = this.holdsOnlyEmptyStart();
+    const existing = this.savedGameOfMyAccount();
+    const step = sendToServerStep({
+      loggedIn: this.isAuthenticated(),
+      holdsOnlyEmptyStart: emptyStart,
+      serverAnswered: this.isReady(),
+      serverHasSavedGame: existing != null,
+      serverSavedGameUnreadable: this.savedGameUnreadable,
+    });
+    if (step === "hold") return;
+    if (step === "take-saved-game" && existing) {
+      console.warn(`[SpacetimeDB] NOT sending the empty start game over the account's saved game (day ${existing.dayNumber}/tier ${existing.luxuryTier}). Taking that one instead.`);
+      this.maybeAutoLoadCloudSave({ data: existing.data }, true);
+      return;
     }
+    // Sent while still on the empty start = the account had no saved game:
+    // from here on this page's game IS the account's.
+    if (emptyStart) this.ownGameSent = true;
     try {
       if (json.length > 256 * 1024) {
         console.warn(`[SpacetimeDB] save too large to upload (${json.length} bytes)`);
