@@ -101,12 +101,10 @@ security change). Andreas can delete it in Explorer, or leave it.
    Goes live with the page push in #2.
 
 **Waiting on Andreas:**
-- **New restaurants (#6, built locally), two answers** (explained in
-  `docs/decisions/new-restaurant-autoshop.md`, "Built and checked"):
-  the chef's "THERE! A customer!" comes when the first guest walks in,
-  the payment 89 s later, nobody lost: A leave it (recommended) or B the
-  chef waits for the payment? And: chef comes back after any reload of
-  an unfinished tutorial (yes/no; yes recommended)?
+- **New restaurants (#6), two answers** (explained in its decision
+  page, "Built and checked"): the chef cheers when the first guest
+  walks in, the payment comes 89 s later: A leave it (recommended) or
+  B wait for the payment? Chef back after any reload (yes/no)?
 - **Drinks (B chosen): is the "done when" line right?** It is in
   `docs/decisions/drinks-without-barman.md`, "Chosen: B". Reply "ok"
   or what to change. And: should guests also order side dishes, so
