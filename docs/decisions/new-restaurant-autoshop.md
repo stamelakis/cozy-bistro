@@ -345,6 +345,13 @@ restaurant 4097 may be in that state). Yes = the chef resumes at the
 step they left, whenever the tutorial is unfinished; a small page-only
 change with its own local check. Recommended: yes.
 
+**Answer, 2 Dec 2026: yes.** Not built yet; it is Next #6 in STATUS.md.
+Where: `v2/src/game/Engine.ts`, in `enterGame`, the branch
+`else if (!this.game.tutorialDone && !this.game.restaurantOpen)` brings
+the chef back only while the doors are closed; `maybeStartTutorial()`
+already resumes at the saved step. A cheap way to check it: on a fresh
+account open the doors by hand before the chef does, then reload.
+
 ## Seen on the way (not fixed, not part of the choice)
 
 1. **A guest who walks out unserved is counted as "served" AND "lost"**

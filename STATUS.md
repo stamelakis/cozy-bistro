@@ -94,17 +94,17 @@ security change). Andreas can delete it in Explorer, or leave it.
    bar; on PC the Recipes dropdown jumps over the top bar half a second
    after opening (may be the test browser's size; check first). Done
    when: both open properly on a local run, phone and PC size.
-6. [you: one answer, see Waiting] New restaurants can cook from the
-   start: BUILT and checked on a local server, 2 Dec (`2aabbed`, page
-   only, local `main`, not pushed). Results:
+6. [auto] New restaurants, last piece: the chef comes back after ANY
+   reload of an unfinished tutorial (Andreas: yes, 2 Dec); today only
+   while the doors are closed. Page only, local `main`. Done when: a
+   page test for the "chef comes back" rule; on a local server an
+   unfinished account with open doors gets the chef back at its step
+   after a reload, a finished or skipped one does not. The rest is
+   BUILT and checked (`2aabbed`, not pushed):
    `docs/decisions/new-restaurant-autoshop.md`, "Built and checked".
-   Goes live with the page push in #2.
+   All of it goes live with the page push in #2.
 
 **Waiting on Andreas:**
-- **New restaurants (#6), one answer left** (its decision page,
-  "Built and checked"): should the chef come back after any reload
-  of an unfinished tutorial (yes/no; yes recommended)? Answered
-  2 Dec: the chef's cheer stays where it is (A).
 - **Drinks (B chosen): is the "done when" line right?** It is in
   `docs/decisions/drinks-without-barman.md`, "Chosen: B". Reply "ok"
   or what to change. And: should guests also order side dishes, so
