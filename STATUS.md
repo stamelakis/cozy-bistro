@@ -94,16 +94,19 @@ security change). Andreas can delete it in Explorer, or leave it.
    bar; on PC the Recipes dropdown jumps over the top bar half a second
    after opening (may be the test browser's size; check first). Done
    when: both open properly on a local run, phone and PC size.
-6. [auto] New restaurants can cook from the start (Andreas chose A,
-   doors closed, and approved the "done when" line, 2 Dec): Auto-shop
-   starts ON, the banner says when nobody buys ingredients, a new
-   restaurant stays closed until the tutorial's "first guest" step.
-   Page only, local `main`, no push. Plan and "done when":
-   `docs/decisions/new-restaurant-autoshop.md`, "Chosen". Live needs
-   his separate OK. Seven things "seen on the way" are listed there,
-   none approved.
+6. [you: two answers, see Waiting] New restaurants can cook from the
+   start: BUILT and checked on a local server, 2 Dec (`2aabbed`, page
+   only, local `main`, not pushed). Results:
+   `docs/decisions/new-restaurant-autoshop.md`, "Built and checked".
+   Goes live with the page push in #2.
 
 **Waiting on Andreas:**
+- **New restaurants (#6, built locally), two answers** (explained in
+  `docs/decisions/new-restaurant-autoshop.md`, "Built and checked"):
+  the chef's "THERE! A customer!" comes when the first guest walks in,
+  the payment 89 s later, nobody lost: A leave it (recommended) or B the
+  chef waits for the payment? And: chef comes back after any reload of
+  an unfinished tutorial (yes/no; yes recommended)?
 - **Drinks (B chosen): is the "done when" line right?** It is in
   `docs/decisions/drinks-without-barman.md`, "Chosen: B". Reply "ok"
   or what to change. And: should guests also order side dishes, so
@@ -149,8 +152,8 @@ security change). Andreas can delete it in Explorer, or leave it.
 - No drink is sold before tier 3, and a menu with a drink but no main
   course makes every guest wait 2 minutes and leave unpaid (found
   2 Dec, local run; Next #4). Side dishes never sell either.
-- A new restaurant cooks nothing until Auto-shop is switched on (found
-  2 Dec, local run only; Next #6).
+- A new restaurant cooks nothing until Auto-shop is switched on: fixed
+  on local `main` (Next #6), still so on LIVE until the next page push.
 - Plates vanish after use (found 29 Nov, NOT fixed, every guest; fix
   chosen, Next #3): a used plate never comes back dirty. Staging ran
   down to 0 plates; guests still eat and pay. LIVE on 2 Dec:
@@ -194,6 +197,7 @@ security change). Andreas can delete it in Explorer, or leave it.
   in-game flows there are verified by Andreas, not me.
 
 ## History
+- 2026-12-02: New restaurants can cook from the start (Next #6, option A with doors closed), built in the page only. A new restaurant starts with Auto-shop ON and the doors CLOSED; the tutorial's "first guest" step opens them, Skip before it too; the Auto-shop step explains the switch with a Next button; the banner has two new lines ("Auto-shop is off", "No errand helper on shift") as a rule with 9 new tests (28 pass, 5 failed before the change); the award "Set It and Forget It" needs a helper; the false texts are gone. Also: the page sends its own door switch (it sent "open" at sign-up), and the chef comes back after a reload while the doors are still closed. Local server, three fresh accounts: tutorial followed = no guest in 94 server readings before the door step, first guest paid 89 s after the door opened, 8 served and 0 lost at the end; Skip = door open in the same second, a dish sold with the Pantry never opened; banner lines and both buttons seen at PC and phone size. Not checked: the whole tutorial at phone size, live. One clause of the "done when" line is not met as written (the chef's line comes before the payment) and waits on Andreas. Record and pictures: `docs/decisions/new-restaurant-autoshop.md`, "Built and checked". 2aabbed
 - 2026-12-02: Looked into "a new restaurant cooks nothing until Auto-shop is on" (Next #6, no game code changed). Three fresh accounts on a throwaway local server: tutorial followed (Auto-shop is step 42 of 50; every guest before it walks out, rating ends at 1.2), tutorial skipped with chef, waiter and helper (guests leave after 2 minutes, banner silent, "First Plate" awarded anyway), and buying by hand (does not exist: the Pantry only sells). Live read-only: the one outside restaurant (4097) has Auto-shop off and an empty pantry. Options A/B/C in `docs/decisions/new-restaurant-autoshop.md`, A recommended.
 - 2026-12-02: Drinks at tier 1: Andreas chose B (the chef makes drinks until there is a bar), not the recommended A. Plan and a proposed "done when" line written into `docs/decisions/drinks-without-barman.md` ("Chosen: B"); nothing built. He also started the Auto-shop look (Next #6) from its card.
 - 2026-12-02: Looked into drinks without a barman (Next #4, no game code changed). On a throwaway local server a tier-1 restaurant with the tutorial menu took 18 guests: pasta, salad and fruit cup only, not one iced tea, not one fries. Reason: the server lets a guest order a drink only on a floor with a bar counter (tier 3) and a barman (tier 2). With the pasta taken off the menu every guest ordered iced tea "at the bar", was never served: 8 guests, no drink made, the first four gone after two minutes, banner silent. Three options and a list of six things seen on the way (the biggest: a new restaurant cooks nothing until Auto-shop is on) are in `docs/decisions/drinks-without-barman.md`; screenshots in `docs/decisions/drinks-shots/`.

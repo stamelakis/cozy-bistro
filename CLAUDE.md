@@ -106,6 +106,10 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
   Maincloud (ticks cost ~$25/month), running without pruning, pruning a
   database that isn't healthy (lost the lab database). Rules that must stay:
   `ops/backend/README.md` "Why it is built this way".
+- **New restaurants: Auto-shop ON, doors CLOSED (2026-12-02):** the
+  tutorial's `first-guest` step opens them, Skip before it too; a save
+  without the door flag counts as open. Rejected: Auto-shop off until the
+  tutorial teaches it (nothing cooked). `docs/decisions/new-restaurant-autoshop.md`
 - **Staffing gates (0149af8):** no orders without an active waiter (barman for
   bar seats), no ticket/ingredients/restock without an active chef/barman, no
   auto-shopping without auto_shop_enabled AND an active errand helper. The

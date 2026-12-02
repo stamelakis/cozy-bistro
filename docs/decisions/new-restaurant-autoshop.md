@@ -257,6 +257,90 @@ Not in this item: the seven things under "Seen on the way" (the
 "served" count for walk-outs is a server change and gets its own
 item).
 
+## Built and checked on a local server (2 Dec 2026)
+
+Code: commit `2aabbed` on local `main` (page only, not pushed). Checked
+on a throwaway local server with three fresh accounts; times are UTC.
+Pictures: `autoshop-shots/fix-1…` to `fix-9…`.
+
+**What was built, beyond the five points of the plan:**
+
+- The page now sends its own door switch when it saves. Before, at
+  sign-up it sent "open" because the part that normally knows the door
+  state does not exist yet; "closed" would never have reached the server.
+- If a new player reloads the page before the "first guest" step, the
+  chef comes back at the step they were on. Without this the doors would
+  have stayed closed with no chef and a silent banner. (The chef did not
+  resume after a reload before either; see the question below.)
+
+**Tests:** `npm run test:page`: 28 pass. Nine are new for the two banner
+lines; five of them failed before the rule was changed.
+
+**1. Tutorial followed to the end (PC size, restaurant 2).**
+
+| Time | What happened |
+|---|---|
+| sign-up | Server: Auto-shop on, doors closed. The chef, step 2: "One door — CLOSED until we're ready for guests." |
+| until 13:01:20 | Table, 4 chairs, kitchen, three hires, five dishes. The server was read every 5 seconds from 12:53:24 (94 readings): no guest at all. Door button: CLOSED. `fix-1…jpg` |
+| 13:01:24 | Step 30, the chef opens the door. Server: open in the same second, guest 1 walks in. |
+| 13:01:25 | The chef: "THERE! A customer!" |
+| 13:01:34 / 13:01:59 | Guest 1 orders / eats. The helper is buying ingredients; nobody touched the Pantry. |
+| 13:02:53 | Guest 1 pays $9, 89 seconds after the door opened. |
+| 13:03:20 | Four guests have paid ($9, $9, $9, $23). SERVED 4, LOST 0. `fix-2…jpg` |
+| step 42 | The chef explains the switch ("Keep it ON…") with a Next button; the switch reads "Auto-shop: ON". `fix-3…jpg` |
+| 13:04:53 | Tutorial ends: SERVED 8, LOST 0. After a reload: no chef, door open. |
+
+**2. Skip (restaurant 3).** Signed up at phone size: server Auto-shop on,
+doors closed; the chef says so (`fix-8…jpg`). Reload: the chef is back
+at step 2, doors still closed. Skip at 13:09:07: the server has "open"
+in the same second, and the banner shows its three old lines (no
+waiter, no chef, empty menu) and no Auto-shop line. Then at PC size,
+built by hand, hired a chef, a waiter and a helper, set five dishes by
+13:11:11. First dish sold by 13:12:40, SERVED 1, LOST 0, the Pantry
+never opened (`fix-9…jpg`). The award "Set It and Forget It" was not
+given at sign-up or for the chef and waiter; it came when the helper
+was hired.
+
+**3. The banner (restaurant 2).** Auto-shop switched off by hand: after
+3 seconds "Auto-shop is off — nobody buys ingredients, so nothing can
+be cooked." (`fix-4…jpg`); the server had "off" too. Its button opens
+the Pantry with the switch in view (`fix-5…jpg`). Switched on again:
+the banner is gone. Helper fired: after 4 seconds "No errand helper on
+shift — nobody buys ingredients, so nothing can be cooked."
+(`fix-6…jpg`); its button opens Staff. At phone size (375x812) the
+banner is readable and "Open Staff" works (`fix-7…png`). The sidebar
+says "Auto-shop OFF — nobody buys ingredients".
+
+**Not checked:** the whole tutorial at phone size (only its first
+steps, the reload and Skip); the bar and barman case on screen (tests
+only); anything on live or staging. In the test the furniture was put
+down by scripted clicks on the chef's markers, not by a hand on a
+mouse.
+
+**One point of the "done when" line is not met as written.** It says
+the first guest "is served and pays before the chef says THERE! A
+customer!". The chef says that line when the first guest walks in,
+which is one second after the door opens; that guest paid 89 seconds
+later. Nobody was lost. Question for Andreas, A or B:
+
+- **A. Leave it (recommended).** The chef cheers when the guest walks
+  in, as now, and the tour goes on while the crew serves. What the line
+  was there to protect holds: no guest before the door step, the first
+  guests are served and pay, nobody lost.
+- **B. The chef waits for the first payment.** "Watch the door" stays
+  on screen for about a minute and a half until a guest has paid, then
+  "THERE! A customer!". Closer to the words, but a long pause in the
+  middle of the tutorial; about ten lines of page code and one more
+  local run.
+
+**Second question (yes/no): should the chef come back after any
+reload?** Today a player who reloads after the "first guest" step never
+sees the chef again, and because the tutorial then never counts as
+finished, the red banner stays silent for that account for good (live
+restaurant 4097 may be in that state). Yes = the chef resumes at the
+step they left, whenever the tutorial is unfinished; a small page-only
+change with its own local check. Recommended: yes.
+
 ## Seen on the way (not fixed, not part of the choice)
 
 1. **A guest who walks out unserved is counted as "served" AND "lost"**
@@ -281,3 +365,23 @@ item).
 6. Award popups pile up over the tutorial and over the room; one of
    them swallowed my clicks while placing furniture.
 7. The hire card says "Hire a Errand Helper?".
+
+Seen while checking the fix (2 Dec, also not fixed):
+
+8. **With the helper fired the banner shows two lines for one cause:**
+   the new "No errand helper on shift" and, once stock runs out, the
+   old "Out of Bread, Butter, Cheese (none on the way)" with its own
+   "Hire errand helper" button (`fix-7…png`). Related to point 2.
+9. **The "watch the door" step lasts one second.** Guests walk in the
+   moment the door opens (four inside after 33 seconds), so the chef's
+   build-up line is gone before it can be read.
+10. **The rating fell to 1.0–1.3 after the first guests** on both test
+    restaurants although nobody was lost (it starts at 3.0). Not looked
+    into.
+11. **The toaster does not drop on the counter if the pointer goes
+    straight back to the same spot** after placing the counter: the
+    guard against double clicks remembers that tile until the pointer
+    has moved a couple of tiles away. A player coming from the Build
+    panel moves far enough, so it may be rare; a phone tap was not tried.
+12. The Pantry still says "Waiting for first auto-shop…" while the
+    helper has been buying for minutes (part of point 4).
