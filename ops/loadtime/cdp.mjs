@@ -103,20 +103,25 @@ export const COLLECT = `JSON.stringify((() => {
 export async function launch(profileDir, { port = 9333, extra = [], keep = false } = {}) {
   if (!keep) rmSync(profileDir, { recursive: true, force: true });
   mkdirSync(profileDir, { recursive: true });
-  const proc = spawn(EDGE, [
-    `--remote-debugging-port=${port}`, `--user-data-dir=${profileDir}`,
-    "--no-first-run", "--no-default-browser-check", "--disable-sync",
-    "--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows",
-    "--disable-renderer-backgrounding", "--disable-features=CalculateNativeWinOcclusion,msImplicitSignin,msEdgeWelcomePage",
-    "--start-maximized", "--new-window", ...extra, "about:blank",
-  ], { stdio: "ignore", detached: false });
-  let target = null;
-  for (let i = 0; i < 100 && !target; i++) {
-    await sleep(200);
-    try {
-      const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-      target = list.find((t) => t.type === "page");
-    } catch { /* not up yet */ }
+  // Two tries: a reopen right after a close sometimes finds the profile
+  // still held by the Edge that is shutting down, and then never answers.
+  let proc = null, target = null;
+  for (let attempt = 0; attempt < 2 && !target; attempt++) {
+    if (proc) { try { proc.kill(); } catch { /* gone */ } await sleep(3000); }
+    proc = spawn(EDGE, [
+      `--remote-debugging-port=${port}`, `--user-data-dir=${profileDir}`,
+      "--no-first-run", "--no-default-browser-check", "--disable-sync",
+      "--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows",
+      "--disable-renderer-backgrounding", "--disable-features=CalculateNativeWinOcclusion,msImplicitSignin,msEdgeWelcomePage",
+      "--start-maximized", "--new-window", ...extra, "about:blank",
+    ], { stdio: "ignore", detached: false });
+    for (let i = 0; i < 100 && !target; i++) {
+      await sleep(200);
+      try {
+        const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+        target = list.find((t) => t.type === "page");
+      } catch { /* not up yet */ }
+    }
   }
   if (!target) throw new Error("Edge did not start");
   const cdp = await connect(target.webSocketDebuggerUrl);
@@ -125,7 +130,9 @@ export async function launch(profileDir, { port = 9333, extra = [], keep = false
   await cdp.send("Network.enable");
   await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: HOOK });
   const close = async () => {
-    try { await cdp.send("Browser.close"); } catch { /* already gone */ }
+    // Edge sometimes drops the socket without answering "close"; the answer
+    // then never comes and node stops the script with exit code 13.
+    try { await Promise.race([cdp.send("Browser.close"), sleep(3000)]); } catch { /* already gone */ }
     await sleep(1500);
     try { proc.kill(); } catch { /* gone */ }
     await sleep(500);

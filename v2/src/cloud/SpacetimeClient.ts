@@ -443,6 +443,17 @@ export class SpacetimeClient {
   /** Latch — flips true the first time we auto-load a cloud save so a
    * subsequent table mutation doesn't trigger a reload loop. */
   private cloudAutoLoadTriggered = false;
+  /** Engine sets this. Called right after the account's saved game has been
+   * put into the RUNNING page (maybeAutoLoadCloudSave: in place, no reload).
+   * What the page built from the game it held before must then be built
+   * again from the loaded one: the staff figures (a page that logged in from
+   * another browser held an empty staff list until this moment). */
+  onSavedGameApplied: (() => void) | null = null;
+  /** True while a login is waiting for the account's saved game
+   * (loadCloudSaveAfterLogin). The "Setting up your restaurant…" screen
+   * waits longer for the staff during that time (staffRosterRules.ts). */
+  private savedGameOnItsWay = false;
+  isSavedGameOnItsWay(): boolean { return this.savedGameOnItsWay; }
   /** Subscribers that want to be notified when DB state mutates. UI panels
    * register a re-render here so leaderboards/friends update live. */
   private readonly listeners = new Set<() => void>();
@@ -611,6 +622,7 @@ export class SpacetimeClient {
     this.cloudAutoLoadTriggered = true;
     try { sessionStorage.setItem("cozy-bistro.cloud-autoload-latch", "1"); } catch { /* ignore */ }
     console.log(`[SpacetimeDB] applied cloud save in-place (slot ${slot}, day ${this.game.day.getDayNumber()}/tier ${this.game.getLuxuryTier()}) — no reload`);
+    try { this.onSavedGameApplied?.(); } catch (e) { console.warn("[SpacetimeDB] onSavedGameApplied failed", e); }
   }
 
   /** Called when the player claims a BRAND-NEW plot (Engine.enterGame,
@@ -4465,6 +4477,15 @@ export class SpacetimeClient {
     if (!this.conn || !this.identity) return;
     // The transfer (restaurant.owner + player_save.identity → us) can land a
     // few subscription ticks after the auth_record update — poll ~12s.
+    this.savedGameOnItsWay = true;
+    try {
+      await this.pollForSavedGameAfterLogin();
+    } finally {
+      this.savedGameOnItsWay = false;
+    }
+  }
+
+  private async pollForSavedGameAfterLogin(): Promise<void> {
     const u = this.myUsername();
     for (let i = 0; i < 48; i += 1) {
       void this.getMyRestaurantId(); // lazy re-scan also resolves restaurantId

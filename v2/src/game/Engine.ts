@@ -87,6 +87,7 @@ import {
   setSavedShowFps,
 } from "./GraphicsQuality";
 import { authGateStep, plotStep, staffReadyToReveal, STAFF_REVEAL_FALLBACK_MS } from "./openingRules";
+import { ghostStaffStep, staffFiguresReady, staffRevealLimitMs } from "./staffRosterRules";
 import { PICTURE_WAIT_LIMIT_MS } from "./graphicsWarmupRules";
 
 /** The tutorial step that opens a new restaurant's doors (it starts closed).
@@ -250,6 +251,14 @@ export class Engine {
    * Set after the first resyncAllActorsToCloud pass that runs with
    * live cloud context + a synced roster. */
   private actorsResynced = false;
+  /** One-shot latch for the retry loop's clean-up of leftover staff on the
+   * server. Its own latch (it used to share actorsResynced) because the
+   * clean-up may have to WAIT: see staffRosterRules.ghostStaffStep. */
+  private ghostStaffChecked = false;
+  /** Every build of staff figures runs through this one chain, so the build
+   * for a saved game that arrives after a login can never run in the middle
+   * of the first one and count the same figure twice. */
+  private staffFiguresJob: Promise<void> = Promise.resolve();
   /** Phase 9.7 — one-shot latch for the retry-loop seat-slot push. */
   private seatSlotsPushed = false;
   /** Phase 9.19 — change-tracker for the pantry stock-target push;
@@ -504,6 +513,7 @@ export class Engine {
       return handle;
     };
     this.cloud.setWasFreshStart(wasFreshStart);
+    this.cloud.onSavedGameApplied = () => this.buildStaffFiguresForLoadedGame();
     this.cloud.connect();
     window.addEventListener("beforeunload", () => this.cloud.cloudSaveNow());
 
@@ -643,7 +653,12 @@ export class Engine {
       // Staff/errand/ticket hydrates wait for actor registration —
       // hydrating before syncStaffToHeadcount lands would report
       // every row "missing" and skip the position restore.
-      if (this.staffSyncDone) {
+      //
+      // "Registered" means: figures built for the page's staff list AND that
+      // list is the account's (staffRosterRules.ts). Right after a login from
+      // another browser the list is still empty; the saved game fills it up
+      // to 5 s later and buildStaffFiguresForLoadedGame builds the figures.
+      if (this.staffFiguresStanding()) {
         // Phase 9.5 — actor REGISTRATION had the same boot race as
         // the bridges: the staffReady chain's resyncAllActorsToCloud
         // no-ops without a restaurantId and was never retried, so a
@@ -656,24 +671,31 @@ export class Engine {
           this.actorsResynced = true;
           this.router?.resyncAllActorsToCloud();
           this.errand?.resyncAllActorsToCloud();
-          // Phase 9.12 — purge GHOST staff_actor rows. Member ids
-          // rotate across sessions (fresh-storage boots mint new
-          // ones) and nothing ever unregistered the old rows, so
-          // the server accumulated phantom actors it kept
-          // dispatching — work happened invisibly (errand trips
-          // delivering with no rendered helper; the staff panel
-          // reading "3 idle" while ghost ids shopped). Any cloud
-          // row whose member_id isn't in the CURRENT roster gets
-          // unregistered (owner-gated reducer; releases held
-          // tickets internally).
-          const known = new Set<string>();
-          for (const role of ["chef", "waiter", "barman", "errand"] as const) {
-            for (const m of this.game.staff.getMembers(role)) known.add(m.id);
-          }
-          for (const row of this.cloud.listStaffActors()) {
-            if (!known.has(row.memberId)) {
-              console.log(`[9.12] purging ghost staff_actor ${row.memberId} (${row.role}) — not in current roster`);
-              this.cloud.unregisterStaffActor(row.memberId);
+        }
+        // Phase 9.12 — purge GHOST staff_actor rows. Member ids
+        // rotate across sessions (fresh-storage boots mint new
+        // ones) and nothing ever unregistered the old rows, so
+        // the server accumulated phantom actors it kept
+        // dispatching — work happened invisibly (errand trips
+        // delivering with no rendered helper; the staff panel
+        // reading "3 idle" while ghost ids shopped). Any cloud
+        // row whose member_id isn't in the CURRENT roster gets
+        // unregistered (owner-gated reducer; releases held
+        // tickets internally).
+        //
+        // WHO goes is decided by staffRosterRules.ghostStaffStep, and it may
+        // say "wait": an EMPTY list on the page proves nothing while the
+        // server has staff. Until 2 Dec 2026 this ran straight off the list
+        // and, after a login from another browser, removed the account's
+        // whole staff from the server 0.4 s after the login (the saved game
+        // arrived 5 s later). Do not go back to judging by the list alone.
+        if (!this.ghostStaffChecked) {
+          const step = ghostStaffStep(this.staffListFacts());
+          if (step !== "wait") {
+            this.ghostStaffChecked = true;
+            for (const memberId of step.remove) {
+              console.log(`[9.12] purging ghost staff_actor ${memberId} — not in current roster`);
+              this.cloud.unregisterStaffActor(memberId);
             }
           }
         }
@@ -2085,7 +2107,9 @@ export class Engine {
         // to exist yet, just StaffSystem.cloud to be wired (it is by
         // this point in the connect flow).
         this.game.staff.pushRosterToCloud();
-        void this.syncStaffToHeadcount().then(() => {
+        // Through staffFiguresJob: buildStaffFiguresForLoadedGame queues
+        // behind this, never beside it.
+        this.staffFiguresJob = this.syncStaffToHeadcount().then(() => {
           // Phase I (H.74) — actor resync goes here because we DO need
           // syncStaffToHeadcount to have run first (it spawns the
           // extra-staff actors).  Same robustness story below: any
@@ -2771,22 +2795,35 @@ export class Engine {
       // walks the whole room out, see furnitureCloudReady), plus the staff
       // router + guest spawner constructed with a live cloud context.
       // Polled, and bounded by the old fixed wait so it never hangs.
-      const deadline = Date.now() + STAFF_REVEAL_FALLBACK_MS;
-      while (Date.now() < deadline) {
+      const waitStarted = Date.now();
+      let limitMs = STAFF_REVEAL_FALLBACK_MS;
+      while (Date.now() - waitStarted < limitMs) {
         // Staff: wait for the SERVER'S ANSWER, not for a clock (the rule and
         // why: openingRules.ts). Until 2 Dec 2026 this waited for at least
         // one staff_actor row, so a restaurant without staff (every new one)
         // sat here the full 6 s. With staff on the server it now also waits
-        // for the page's own figures (staffSyncDone): hydrating before they
-        // exist latches on "nobody to move" and the staff are then seen
-        // walking in from the door.
+        // for the page's own figures (staffFiguresStanding): hydrating
+        // before they exist latches on "nobody to move" and the staff are
+        // then seen walking in from the door. After a login from another
+        // browser that includes the wait for the saved game, which brings
+        // the staff list the figures are built from (staffRosterRules.ts).
         if (this.furnitureCloudReady && this.router && this.spawner
-            && this.cloud.hasRestaurantContext()
-            && staffReadyToReveal({
-              serverAnswered: this.cloud.isReady(),
-              serverStaff: this.cloud.listStaffActors().length,
-              localStaffBuilt: this.staffSyncDone,
-            })) break;
+            && this.cloud.hasRestaurantContext()) {
+          const staff = this.staffListFacts();
+          // The saved game takes up to 5 s after a login (measured), plus
+          // building its figures: longer than the usual limit. The limit
+          // only grows during one wait (staffRosterRules.staffRevealLimitMs).
+          limitMs = Math.max(limitMs, staffRevealLimitMs({
+            ...staff,
+            savedGameOnItsWay: this.cloud.isSavedGameOnItsWay(),
+            usualLimitMs: STAFF_REVEAL_FALLBACK_MS,
+          }));
+          if (staffReadyToReveal({
+            serverAnswered: this.cloud.isReady(),
+            serverStaff: staff.serverStaff.length,
+            localStaffBuilt: staffFiguresReady({ ...staff, figuresBuiltForList: this.staffSyncDone }),
+          })) break;
+        }
         await new Promise<void>((r) => { window.setTimeout(r, 80); });
       }
       // Apply it now — idempotent (once-latched, so the retry loop's later
@@ -4760,6 +4797,56 @@ export class Engine {
       // Don't wipe the auth token — keep them logged in for the new pick.
     } catch { /* ignore */ }
     window.location.reload();
+  }
+
+  /** The page's staff list and the server's, as the rules in
+   * staffRosterRules.ts want them. */
+  private staffListFacts(): { pageStaff: string[]; serverStaff: string[] } {
+    const pageStaff: string[] = [];
+    for (const role of ["chef", "waiter", "barman", "errand"] as const) {
+      for (const m of this.game.staff.getMembers(role)) pageStaff.push(m.id);
+    }
+    return { pageStaff, serverStaff: this.cloud.listStaffActors().map((row) => row.memberId) };
+  }
+
+  /** The page has its own staff figures standing, for a staff list that is
+   * the account's (the rule: staffRosterRules.staffFiguresReady). */
+  private staffFiguresStanding(): boolean {
+    return staffFiguresReady({ ...this.staffListFacts(), figuresBuiltForList: this.staffSyncDone });
+  }
+
+  /** The account's saved game was just put into the running page
+   * (SpacetimeClient.onSavedGameApplied): after a login from another browser
+   * or PC, up to 5 s after the login. The page started with an empty game,
+   * so its figures were built for nobody. Build them for the staff list the
+   * saved game brought, then put them at the server's places.
+   *
+   * Until 2 Dec 2026 nothing did this: the Staff list was full and nobody
+   * stood in the restaurant until the next reload. */
+  private buildStaffFiguresForLoadedGame(): void {
+    // Before staffReady nothing has been built yet: its own chain will read
+    // the loaded list.
+    if (!this.router) return;
+    this.staffSyncDone = false;
+    // Same order as the first build (staffReady): the list to the server,
+    // the figures (each registers itself with the server as it is added),
+    // then the server's positions onto them.
+    this.game.staff.pushRosterToCloud();
+    this.staffFiguresJob = this.staffFiguresJob
+      .then(() => {
+        this.staffSyncDone = false; // the first build may have set it meanwhile
+        return this.syncStaffToHeadcount();
+      })
+      .catch((err) => {
+        console.error("[Engine] staff figures for the loaded saved game failed:", err);
+      })
+      .then(() => {
+        this.router?.rearmCloudHydrate();
+        this.errand?.rearmCloudHydrate();
+        this.router?.hydrateFromCloud();
+        this.errand?.hydrateFromCloud();
+        this.staffSyncDone = true;
+      });
   }
 
   /** Match world characters to the saved StaffSystem headcount. The base

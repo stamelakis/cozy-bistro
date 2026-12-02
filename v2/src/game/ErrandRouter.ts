@@ -616,6 +616,13 @@ export class ErrandRouter {
    * hydrate (same boot-race story as the bridges). */
   private cloudHydratedErrand = false;
 
+  /** The helper figures were built anew (a saved game arrived after a login
+   * from another browser): let the next hydrateFromCloud place them. Same
+   * reason as StaffRouter.rearmCloudHydrate. */
+  rearmCloudHydrate(): void {
+    this.cloudHydratedErrand = false;
+  }
+
   hydrateFromCloud(): void {
     if (!this.cloud) return;
     if (this.cloudHydratedErrand) return;

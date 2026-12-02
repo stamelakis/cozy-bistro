@@ -13,7 +13,10 @@
 //     where the staff stood from the moment the "Setting up your
 //     restaurant…" screen lifted: nobody may be seen walking in.
 //  B. the same account logs in from a brand-new browser profile (the "old
-//     player stranded on pick a building" case): same restaurant, same staff.
+//     player stranded on pick a building" case): same restaurant, same staff,
+//     every staff figure in place when the screen lifts, and the server
+//     still has all of them 20 s later (the "staff missing after a login
+//     from another browser" case).
 //  C. a phone-size window with touch: sign-up gets into the game.
 //  D. a picture of the first screen (the script file is held back).
 // Results: out/<label>-ways-in.json and out/<label>-*.png
@@ -183,16 +186,21 @@ try {
   await waitFor(b.cdp, `(() => { const e = window.__cozyBistro3D; return !!e && e.cloud.getMyRestaurantId() != null && e.game.staff.getMembers('waiter').length === 2 && ${veilSettled}; })()`, 90000, "old restaurant on the new browser");
   const s = JSON.parse(await b.cdp.eval(STATE));
   check("B old account, new browser: its own restaurant, staff kept, no plot picker", s.restaurantId === before.restaurantId && s.members.length === 3 && !s.pickModal && !s.log.some(l => /auto-claim/i.test(l[2])), { restaurantId: s.restaurantId, was: before.restaurantId, staff: s.members.length, serverStaff: s.server.length });
-  report["B new browser"] = { marks: s.marks, veils: s.veils, log: s.log, tail: s.tail, after: staffAfterLift(s) };
-  // Not a pass/fail: how long the restaurant stood without its staff (the
-  // saved game arrives a few seconds after the login), and whether the
-  // server knows the staff again 20 s later.
-  const firstStaff = s.trace.find(t => t[2].some(r => r[2] != null));
   const lift = staffAfterLift(s);
+  report["B new browser"] = { marks: s.marks, veils: s.veils, log: s.log, tail: s.tail, after: lift };
+  // The saved game arrives up to 5 s after the login. Until 2 Dec 2026 the
+  // page had by then removed the account's staff from the server, and no
+  // figure was ever built. Now: every figure stands at its place when the
+  // "Setting up" screen lifts, and the server keeps all three, also 20 s on.
+  const absent = lift.lifted ? lift.staff.filter(x => x.atLift[0] == null || (x.serverState === "idle" && x.movedIn3s > 0.5) || (x.fromServerPlace != null && x.fromServerPlace > 1.5)) : [{ note: "screen never lifted" }];
+  check("B old account, new browser: staff in place when the screen lifts", lift.lifted && lift.staff.length === 3 && absent.length === 0, lift);
+  const firstStaff = s.trace.find(t => t[2].some(r => r[2] != null));
   await sleep(20000);
   const later = JSON.parse(await b.cdp.eval(STATE));
-  report["B new browser"].info = { screenLiftedAt: lift.liftAt ?? null, firstStaffFigureAt: firstStaff ? firstStaff[0] : null, serverStaffAtOnce: s.server.length, serverStaff20sLater: later.server.length, figures20sLater: later.trace.length ? later.trace[later.trace.length - 1][2].filter(r => r[2] != null).length : 0 };
-  console.log("INFO B", JSON.stringify(report["B new browser"].info));
+  const ids = rows => JSON.stringify(rows.map(r => r[0]).sort());
+  const figures20sLater = later.trace.length ? later.trace[later.trace.length - 1][2].filter(r => r[2] != null).length : 0;
+  report["B new browser"].info = { screenLiftedAt: lift.liftAt ?? null, firstStaffFigureAt: firstStaff ? firstStaff[0] : null, serverStaffAtOnce: s.server.length, serverStaff20sLater: later.server.length, figures20sLater, purged: later.tail.concat(later.log).filter(l => /purging ghost/.test(l[2])).length };
+  check("B old account, new browser: the server still has the staff, at once and 20 s later", ids(s.server) === ids(before.server) && ids(later.server) === ids(before.server) && figures20sLater === 3, report["B new browser"].info);
   await shot(b.cdp, "b-old-account-new-browser");
 } finally { await b.close(); }
 

@@ -967,6 +967,14 @@ export class StaffRouter {
    * detail (wash trip dirty-piece lookup, ticket binding) is best-
    * effort — Phase I.1 covers visual continuity; H.49 will close
    * the remaining gaps via live subscriptions. */
+  /** The staff figures were built anew (a saved game arrived after a login
+   * from another browser): the next hydrateFromCloud must put THEM at the
+   * server's places. Without this the once-latch of an earlier call, which
+   * found the rows but nobody to move, would leave them at the door. */
+  rearmCloudHydrate(): void {
+    this.cloudHydratedStaff = false;
+  }
+
   hydrateFromCloud(): void {
     if (!this.cloud) return;
     if (this.cloudHydratedStaff) return;
