@@ -20,13 +20,6 @@ does not exist; the only live address is cozy-bistro.com.
 **In progress / unfinished:** nothing. The install is finished: the box
 leftovers (old scripts, old key, .bak copies, including two in
 `/opt/edu-admin`) were deleted on 29 Nov with Andreas's yes.
-- (Done 23 Nov: backup key. The first key was deleted before it was stored
-  anywhere, so `cozybistro-20261122-215020` and `-20261123-063649` cannot
-  be opened; they rotate out by themselves. New pair made, backup
-  `-20261123-065155` restored on the PC with it (`dunnin`, restaurant 1,
-  same signing keys). The private half is in Andreas's Bitwarden, entry
-  `Cozy Bistro backup key (age)`; his stored copy was compared with the
-  original before the PC file was deleted.)
 
 Leftover from the OneDrive move: the old folder
 `C:\Users\andre\OneDrive\Documents\Restaurant Game` is EMPTY. Its old lines
@@ -91,22 +84,31 @@ security change). Andreas can delete it in Explorer, or just leave it.
    shows, washing makes them clean again and the total stays the same
    over 10 visits with the page open; then on staging Andreas sees
    plates being washed. Live needs his separate OK.
-4. [auto] Look into drinks without a barman (approved by Andreas,
-   2 Dec; changes no game code). On the page every
-   drink is made "at the bar", and a new restaurant has no barman, so
-   the drink the tutorial asks for may never be served. Seen while
-   building the banner, not looked into. Done when: it is known whether
-   a tier-1 restaurant serves a drink, with a local run as proof, and
-   if not, 2–3 options are in `docs/decisions/`. (The banner has no
-   "no barman" line either; that belongs to the same answer.)
+4. [you: pick A, B or C] Drinks at tier 1. Looked into on 2 Dec
+   (`docs/decisions/drinks-without-barman.md`): a tier-1 restaurant
+   never serves a drink, yet the tutorial asks for one. A = say so on
+   screen and close the trap (recommended), B = the chef makes drinks
+   until there is a bar, C = bar and barman at tier 1. Whatever is
+   picked gets its own "done when" line before it is built.
 5. [you: approve] Two small screen fixes seen on the way
    (`docs/decisions/tester-feedback.md`, "Seen on the way"): on a phone
    the bottom bar's Recipes button brings the sheet up as a bare title
    bar; on PC the Recipes dropdown jumps over the top bar half a second
    after opening (may be the test browser's size; check first). Done
    when: both open properly on a local run, phone and PC size.
+6. [you: approve] Look into "a new restaurant cooks nothing until
+   Auto-shop is on" (seen 2 Dec on a local run, same page, "Seen on the
+   way" 1–3): the page switches the server's Auto-shop off on first
+   load and the server's pantry starts empty, so with full staff
+   nothing is cooked and the banner is silent. Done when: it is known
+   whether live does the same for a fresh account, and 2–3 options are
+   in `docs/decisions/`. Changes no game code.
 
 **Waiting on Andreas:**
+- **Drinks at tier 1: A, B or C?** And: should guests also order side
+  dishes (yes/no)? Today no drink and no fries are ever sold at tier 1.
+  Options in plain words: `docs/decisions/drinks-without-barman.md`.
+  Recommended: A. Also: OK to look into Next #6 (Auto-shop)?
 - **Try the Christmas event on staging again** (about 10 minutes, PC):
   1. Open https://cozy-bistro.com/staging/cozy-bistro-3d/?env=staging
      and RELOAD it (Ctrl+F5), logged in as `dunnin`. Wait a minute:
@@ -145,6 +147,11 @@ security change). Andreas can delete it in Explorer, or just leave it.
   shows a real error screen; ask him to retry and screenshot it.
 
 **Known problems:**
+- No drink is sold before tier 3, and a menu with a drink but no main
+  course makes every guest wait 2 minutes and leave unpaid (found
+  2 Dec, local run; Next #4). Side dishes never sell either.
+- A new restaurant cooks nothing until Auto-shop is switched on (found
+  2 Dec, local run only; Next #6).
 - Plates vanish after use (found 29 Nov, NOT fixed, every guest; fix
   chosen, Next #3): a used plate never comes back dirty. Staging ran
   down to 0 plates; guests still eat and pay. LIVE on 2 Dec:
@@ -188,6 +195,7 @@ security change). Andreas can delete it in Explorer, or just leave it.
   in-game flows there are verified by Andreas, not me.
 
 ## History
+- 2026-12-02: Looked into drinks without a barman (Next #4, no game code changed). On a throwaway local server a tier-1 restaurant with the tutorial menu took 18 guests: pasta, salad and fruit cup only, not one iced tea, not one fries. Reason: the server lets a guest order a drink only on a floor with a bar counter (tier 3) and a barman (tier 2). With the pasta taken off the menu every guest ordered iced tea "at the bar", was never served: 8 guests, no drink made, the first four gone after two minutes, banner silent. Three options and a list of six things seen on the way (the biggest: a new restaurant cooks nothing until Auto-shop is on) are in `docs/decisions/drinks-without-barman.md`; screenshots in `docs/decisions/drinks-shots/`.
 - 2026-12-02: "Why is nothing happening" banner built (option A). The warning banner now also says "No waiter on shift", "No chef on shift" and "Your menu is empty", each line with its own button (Staff, Staff, Recipes); never before login or during the tutorial. The rule is a function with 19 tests (`npm run test:page`, new), build passes. Local run with a throwaway database: no banner in the tutorial, all three lines 2.5 s after Skip, each single line and its button, no banner when staffed with a menu, ✕ and phone size. Two unplanned changes: on PC the banner sits under the top bar, and it hides while Staff, Pantry or Recipes is open. Page only, NOT pushed: goes live with the next page push. Record: `docs/decisions/tester-feedback.md`, "Built, 2 Dec". c43df82
 - 2026-12-02: First reading after the testers were told (read-only on live and the box). Feedback inbox empty, no new account since 23 Nov, no sign-up attempt since the 29 Nov post; the one outside player skipped the tutorial and left after 10 minutes without a guest. Disk 216 MB (3%), first real trim on 30 Nov. Corrected: the live log folder is `2000003`, live is awake about 19 h a day. Summary and options A/B/C: `docs/decisions/tester-feedback.md`.
 - 2026-11-29: Leftover guests fixed (Next #2). A guest who sat down while the server could not build an order ate one dish, paid nothing and was not counted: the guest tick wrote its older copy of the row over the order saved a moment before. Now a small rule decides (`guest_tick_rules.rs`: never replace a saved order with an empty one). 7 new tests, 56 pass, 3 fail with the old behaviour. Local server: old code, 3 such guests left unpaid; new code, 3 such guests (recipe list emptied, then refilled) each ate both dishes, paid 2200 cents and were counted. Published to `dunnin-staging` 16:41:37 UTC with no data change; the staging restaurant was asleep, so no guest has run through it there yet. LIVE not touched. Found on the way: plates vanish (Known problems). 6b10c28
@@ -196,6 +204,7 @@ security change). Andreas can delete it in Explorer, or just leave it.
 - 2026-11-28: The PC's long PATH (9,295 characters, 67 dead build folders of "Humanity At War 2", which made `npm run build` fail with "'tsc' is not recognized") is solved: that project stopped .NET from adding folders (its `docs/SDK_PATH.md`), Windows' saved PATH is clean, and after Andreas restarted the Claude app a session's PATH is about 2,000 and cmd finds node and npm. Nothing in this project changed for it. 8726c25
 - 2026-11-28: Guest wishes, tidy-up: the page reads the wish fields and the two reducers through the generated types (the "may be missing" types are gone). `tsc`, build and the 29 tests pass; pushed to both branches, both pages serve the new build and connect, no read error. Not seen: a wish in the live game after this change (needs a login). Found on the way: the "file names never match" note of 23 Nov was wrong, the cause was building in Git Bash (CLAUDE.md step 3 corrected again); and the PC's PATH problem (line above). 571386c
 - 2026-11-27: Guest wishes CHECKED ON LIVE by Andreas (restaurant 1). A ⚡ wish that came by itself: tapped after 8 s, plate 22 s after the wish, +$10, "Guest wish ⚡🎂" in his Ledger screenshot. A 🎂 wish forced from Dev tools: tapped after 5 s, +$6 (server log and ledger table; it came after his screenshot). No error from the wish code in the module log. The feature is done.
+- 2026-11-23: Backup key (moved here from "In progress" on 2 Dec). The first key was deleted before it was stored anywhere, so `cozybistro-20261122-215020` and `-20261123-063649` cannot be opened; they rotate out by themselves. New pair made, backup `-20261123-065155` restored on the PC with it (`dunnin`, restaurant 1, same signing keys). The private half is in Andreas's Bitwarden, entry `Cozy Bistro backup key (age)`; his stored copy was compared with the original before the PC file was deleted.
 - 2026-11-23: Guest wishes PUBLISHED. Backup by the nightly job run by hand (2 s of downtime), server module to `dunnin-staging` then `dunnin` (four fields added with defaults, row counts of 13 tables the same before and after on both), bindings regenerated, page pushed to `main` + `staging` in one command one minute after the live publish, Pages run green. Both pages connect with the new build. Found on the way: the file name of the page built by GitHub does not match a local build's (CLAUDE.md deploy step 3 corrected); LIVE has a second account. Not done: a wish seen in the live game (Andreas). 98dd26f
 - 2026-11-23: Guest wishes, the page: ⚡/🎂 badge with a countdown (one more `TapBadges` layer, hidden while visiting), "+$" pop, Ledger line, Help section, two admin buttons to force a wish. Build and 29 rule tests pass; on a local server both wishes paid on PC and phone size and one hurry promise was missed at 60 s. The page reads the new fields as "may be missing", so it is committed without the regenerated bindings. Not published, not pushed.
 - 2026-11-23: Prep for the guest-requests build: the plan on one page (`docs/decisions/guest-requests.md`), with wishes, reward sizes taken from today's tip and goal numbers, limits, staffing rules and a "done when" line. No game code changed. Found on the way: the project has no automated tests at all; the hurry time limit could not be measured without a running local server. Andreas approved the plan the same day ("yes, as written").
