@@ -94,20 +94,21 @@ security change). Andreas can delete it in Explorer, or leave it.
    bar; on PC the Recipes dropdown jumps over the top bar half a second
    after opening (may be the test browser's size; check first). Done
    when: both open properly on a local run, phone and PC size.
-6. [auto] (approved 2 Dec: Andreas started its session) Look into "a
-   new restaurant cooks nothing until Auto-shop is on" (seen 2 Dec on
-   a local run, same page, "Seen on the way" 1–3): the page switches
-   the server's Auto-shop off on first load and the server's pantry
-   starts empty, so with full staff nothing is cooked and the banner
-   is silent. Done when: it is known
-   whether live does the same for a fresh account, and 2–3 options are
-   in `docs/decisions/`. Changes no game code.
+6. [you: pick A, B or C] A new restaurant cooks nothing until
+   Auto-shop is on: real, live does the same
+   (`docs/decisions/new-restaurant-autoshop.md`, 2 Dec). No way to
+   buy by hand, the banner is silent. Recommended A (Auto-shop starts
+   ON, page only), "done when" proposed. Not started. Seven smaller
+   things "seen on the way" are listed there, none approved.
 
 **Waiting on Andreas:**
 - **Drinks (B chosen): is the "done when" line right?** It is in
   `docs/decisions/drinks-without-barman.md`, "Chosen: B". Reply "ok"
   or what to change. And: should guests also order side dishes, so
   fries sell (yes/no)?
+- **Auto-shop for new restaurants: A, B or C?** (A recommended: it
+  starts ON.) And: doors closed while the tutorial is still building
+  (yes/no)? `docs/decisions/new-restaurant-autoshop.md`, "Options".
 - **Try the Christmas event on staging again** (about 10 minutes, PC):
   1. Open https://cozy-bistro.com/staging/cozy-bistro-3d/?env=staging
      and RELOAD it (Ctrl+F5), logged in as `dunnin`. Wait a minute:
@@ -194,6 +195,7 @@ security change). Andreas can delete it in Explorer, or leave it.
   in-game flows there are verified by Andreas, not me.
 
 ## History
+- 2026-12-02: Looked into "a new restaurant cooks nothing until Auto-shop is on" (Next #6, no game code changed). Three fresh accounts on a throwaway local server: tutorial followed (Auto-shop is step 42 of 50; every guest before it walks out, rating ends at 1.2), tutorial skipped with chef, waiter and helper (guests leave after 2 minutes, banner silent, "First Plate" awarded anyway), and buying by hand (does not exist: the Pantry only sells). Live read-only: the one outside restaurant (4097) has Auto-shop off and an empty pantry. Options A/B/C in `docs/decisions/new-restaurant-autoshop.md`, A recommended.
 - 2026-12-02: Drinks at tier 1: Andreas chose B (the chef makes drinks until there is a bar), not the recommended A. Plan and a proposed "done when" line written into `docs/decisions/drinks-without-barman.md` ("Chosen: B"); nothing built. He also started the Auto-shop look (Next #6) from its card.
 - 2026-12-02: Looked into drinks without a barman (Next #4, no game code changed). On a throwaway local server a tier-1 restaurant with the tutorial menu took 18 guests: pasta, salad and fruit cup only, not one iced tea, not one fries. Reason: the server lets a guest order a drink only on a floor with a bar counter (tier 3) and a barman (tier 2). With the pasta taken off the menu every guest ordered iced tea "at the bar", was never served: 8 guests, no drink made, the first four gone after two minutes, banner silent. Three options and a list of six things seen on the way (the biggest: a new restaurant cooks nothing until Auto-shop is on) are in `docs/decisions/drinks-without-barman.md`; screenshots in `docs/decisions/drinks-shots/`.
 - 2026-12-02: "Why is nothing happening" banner built (option A). The warning banner now also says "No waiter on shift", "No chef on shift" and "Your menu is empty", each line with its own button (Staff, Staff, Recipes); never before login or during the tutorial. The rule is a function with 19 tests (`npm run test:page`, new), build passes. Local run with a throwaway database: no banner in the tutorial, all three lines 2.5 s after Skip, each single line and its button, no banner when staffed with a menu, ✕ and phone size. Two unplanned changes: on PC the banner sits under the top bar, and it hides while Staff, Pantry or Recipes is open. Page only, NOT pushed: goes live with the next page push. Record: `docs/decisions/tester-feedback.md`, "Built, 2 Dec". c43df82
