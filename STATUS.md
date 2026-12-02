@@ -1,6 +1,6 @@
 # STATUS — Cozy Bistro 3D
 
-Updated: 2026-12-02
+Updated: 2026-12-03
 
 **Status:** ✅ THE GAME IS BACK since 2026-11-23, from zero, on our own
 server: SpacetimeDB 2.3.0 on the shared Hetzner box, players' address
@@ -89,10 +89,11 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
    bar; on PC the Recipes dropdown jumps over the top bar half a second
    after opening (may be the test browser's size; check first). Done
    when: both open properly on a local run, phone and PC size.
-6. [you: approve] The account's saved game is overwritten by an empty
-   one after a login on a browser that has shown the login page before
-   (found 2 Dec; `docs/decisions/loading-speed.md`, "Staff after a
-   login from another browser"). Proposed, page only: a logged-out
+6. [auto] The account's saved game is overwritten by an empty one
+   after a login on a browser that has shown the login page before
+   (found 2 Dec, **approved by Andreas on 3 Dec**;
+   `docs/decisions/loading-speed.md`, "Staff after a login from
+   another browser"). Page only: a logged-out
    page saves nothing; after a login, a browser that holds only an
    untouched empty game takes the account's saved game whatever its
    size, and never sends the empty one to the server. Done when: a
@@ -102,8 +103,6 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
    still passes.
 
 **Waiting on Andreas:**
-- **Saved game overwritten after a login (Next #6): fix it as
-  proposed?** Reply "ok" or what to change.
 - **Drinks (B chosen): is the "done when" line right?** It is in
   `docs/decisions/drinks-without-barman.md`, "Chosen: B". Reply "ok"
   or what to change. And: should guests also order side dishes, so
@@ -197,6 +196,7 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
   averages ~1/hour so it's rarely seen live.
 
 ## History
+- 2026-12-03: Andreas approved the fix for "saved game overwritten by an empty one after a login" with its "done when" line (Next #6, now `[auto]`). Nothing built yet.
 - 2026-12-02: Staff stay after a login from another browser or PC (was Next #6; page only, not pushed). Measured first on the old page: such a page holds an empty game until the account's saved game arrives 5.4 s after "Log in"; 0.6 s after the login its clean-up of leftover staff removed all three staff from the server, and when the saved game came nobody built the figures. A reload brought them back. Now a small rule (`v2/src/game/staffRosterRules.ts`, 19 new tests, 85 pass, type check clean): the clean-up waits while the page's list is empty and the server has staff; the saved game's figures are built and put at the server's places; the "Setting up" screen waits for them (up to 14 s, only while a saved game is on its way). `node ways-in.mjs`, now 17 checks, all pass on a local server with real Edge: after such a login chef and both waiters stand in place when the screen lifts (6.4 s after "Log in") and the server keeps all three, also 20 s later; new account, two reloads, reopen, phone size pass. NOT covered, found on the way and bigger: on a browser that has shown the login page before, a young account's saved game is never loaded and is overwritten by an empty one (new Next #6, waits for Andreas). Not checked: a real second PC or phone, a barman or errand helper, live. Record: `docs/decisions/loading-speed.md`, "Staff after a login from another browser". de82ccf
 - 2026-12-02: Faster opening, step B built (was Next #6; page only, not pushed). The page no longer waits, frozen, for the graphics card: before each picture it checks that everything on screen is ready and otherwise skips the 3D picture for that frame (`v2/src/scene/ProgramGate.ts`); the programs are handed over 2 at a time, the people-model measuring and texture sending are spread over frames, the first picture is drawn in about twenty slices. A real loading screen with a bar; with the login form up it shrinks to a strip at the bottom (`v2/src/ui/LoadingCover.ts`). Rules in `v2/src/game/graphicsWarmupRules.ts`, 22 new tests, 66 pass, type check clean. Local copy, real Edge, empty profile, 6 runs: longest stretch without a new frame on a first visit 0.48–0.70 s (step A: 9–15 s), login form at 1.1–2.4 s, the 3D picture behind it at 8.2–8.7 s; reload: form 0.4–0.6 s, picture 2.3–2.4 s. Typing in the form while the bar moves works at PC and phone size (pictures taken). `node ways-in.mjs`: 15 checks pass. The "1 s" line is met in 6 of 6 runs, with a small margin: building the scene is one piece of script of 0.5–0.7 s, once 1.05 s on a busier PC. Rejected after measuring: all programs at once (3 s stop), the first picture in one frame (0.6–0.8 s, sometimes 3–4 s). Not checked: a real phone, another PC or graphics card, a browser without background building, live. New script `ops/loadtime/trace.mjs`. Record: `docs/decisions/loading-speed.md`, "Step B, built and measured". 5f35015
 - 2026-12-02: Andreas approved the fix for "staff missing after a login from another browser or PC" with its "done when" line (Next #7, now `[auto]`). Nothing built yet.
