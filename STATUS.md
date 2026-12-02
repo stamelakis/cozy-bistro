@@ -1,6 +1,6 @@
 # STATUS — Cozy Bistro 3D
 
-Updated: 2026-11-29
+Updated: 2026-12-02
 
 **Status:** ✅ THE GAME IS BACK since 2026-11-23 06:30 UTC, from zero, on our
 own server: SpacetimeDB 2.3.0 on the shared Hetzner box, players' address
