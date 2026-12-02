@@ -365,7 +365,8 @@ last two runs; the first run failed on mistakes in the script itself)
   visit, `Engine.ts`, "purging ghost staff_actor"), and only then
   loads the saved game, without building the figures. A reload on that
   browser should bring them back (the saved game is then in the
-  browser); not checked. Listed in STATUS as its own item.
+  browser); not checked. Listed in STATUS as its own item. **Fixed
+  later the same day: see "Staff after a login from another browser".**
 - Phone-size window (390×844, touch): login form shown, new account in
   the restaurant, no errors.
 - Logged-out visitor: the timings above.
@@ -448,7 +449,8 @@ next 3 s, no login form); the old account from a brand-new browser
 gets its own restaurant; phone-size visitor sees the form and a new
 phone-size account gets in; the first screen says what is happening.
 The staff missing after a login from a new browser is unchanged (its
-own item in STATUS; the script reports it as INFO).
+own item in STATUS; the script reports it as INFO). Fixed later the
+same day: see "Staff after a login from another browser".
 
 **Tried and rejected, both measured**
 
@@ -483,6 +485,113 @@ better; not measured.
 - The first big texture costs about 0.34 s of script time when it is
   sent to the graphics card (three.js converts its colours).
 
+## Staff after a login from another browser (fixed 2 Dec 2026)
+
+Page only, on local `main`, not pushed. The item: a player logs in
+from another browser or PC; the restaurant opens, but no staff figure
+stands in it and the server has no staff any more.
+
+**What happened, measured on the page from before the fix** (local
+server, real Edge, an account with a chef and two waiters, times after
+pressing "Log in"):
+
+- 0.2 s: the page knows its restaurant. It still holds an EMPTY game.
+- 0.3 s: the server's staff places are applied, to nobody ("3 cloud
+  rows skipped — local actor not found"), and that step never runs
+  again.
+- 0.6 s: the clean-up of leftover staff compares the server's three
+  staff with the page's empty list and removes all three from the
+  server ("purging ghost staff_actor", three times).
+- 5.4 s: the account's saved game arrives and is put into the running
+  page. The Staff list fills. Nobody builds the figures.
+- 20 s later: three names in the Staff list, no figure, no staff on
+  the server. A reload on that browser brought all three back (figures
+  and server rows): the saved game is then in the browser from the
+  start. So the damage lasted until the next reload.
+
+The 5 s are a wait in the page: it prefers the save stored under the
+account's name, and an account that only ever signed up has none (see
+"Seen on the way"), so it takes the other save after 5 s.
+
+**The fix** (`v2/src/game/staffRosterRules.ts`, 19 tests in
+`v2/tests/staffRosterRules.test.mjs`): one idea, "the server has staff
+and the page's list is empty" means the page does not hold the
+account's game yet.
+
+1. The clean-up removes nobody while that is so, and runs once the
+   list has someone on it. Real leftovers are still removed.
+2. When the saved game is put into the running page, the page builds
+   the figures for its staff list and puts them at the server's
+   places (`Engine.buildStaffFiguresForLoadedGame`).
+3. The "Setting up your restaurant…" screen waits for those figures:
+   up to 14 s instead of 6 s, and only while a saved game is really on
+   its way after a login.
+
+**Rejected:** deciding by "this browser had no saved game when the
+page started". A logged-out page saves its empty game when it is
+closed, so a browser that has shown the login page before does not
+count as new.
+
+**Checked** (local server, real Edge, `de82ccf`)
+
+- `npm run test:page`: 85 pass (19 new), type check clean.
+- `node ways-in.mjs`: now 17 checks, all passed. The other-browser
+  case is two real checks instead of a note:
+  - staff in place when the screen lifts: chef and both waiters stood
+    at the server's places and moved 0 in the next 3 s. Saved game in
+    6.1 s after "Log in", figures 0.1 s later, screen lifted 6.4 s
+    after "Log in". A second run outside the script: saved game at
+    6.7 s, screen lifted at 7.2 s, same three staff on the server 20 s
+    later and after a reload. Picture:
+    `loading-shots/staff-after-login-new-browser.jpg`.
+  - the server still has the staff: the same three rows at once and
+    20 s later, nobody removed.
+  - new account, two reloads, the reopen with the graphics memory
+    emptied, phone size and the first screen pass as before.
+- The first run of the fix failed one check: the screen lifted 0.25 s
+  BEFORE the first figure stood (the 6 s limit ran out; the staff were
+  safe on the server and appeared right after). That is why point 3
+  exists.
+
+**What the fix does NOT cover: a browser that has shown the login
+page before** (one run, same build, an account with a chef and two
+waiters). Open the game logged out, reload or close it, come back and
+log in:
+
+- The logged-out page saved its EMPTY game into the browser when it
+  was left (4,237 characters, no staff). So the page that logs in does
+  not count as new, and for a young restaurant (before day 10, tier 1)
+  the account's saved game is then **never loaded**: empty Staff list,
+  no figures, "Wages/day $0", also after a reload. The "Setting up"
+  screen stayed 14 s. Picture:
+  `loading-shots/no-staff-browser-that-showed-login-before.jpg`.
+- Within two minutes the empty game was saved to the server over the
+  account's saved game (both copies, `account_save` and `player_save`:
+  no staff in them any more).
+- With the fix the three staff stay on the server (before it, the
+  clean-up removed them here too). The first browser still holds the
+  real game and saves it again when it is opened.
+
+This is a second fault with its own cause (which saved game wins after
+a login) and it changes saved data, so it was not touched: its own
+item in STATUS, waiting for Andreas's OK.
+
+**Seen on the way, not changed**
+
+- Signing up never stores the account's name in the browser; only
+  "Log in" does. An account that never logged in by hand therefore has
+  no save under its name on the server, and a first login elsewhere
+  waits 5 s for the other save. That is the 5–6 s between "Log in" and
+  the restaurant above.
+- Not looked at: logging out and into a DIFFERENT account in the same
+  browser (the first account's game stays in the browser); a saved game
+  that replaces a staff list that is not empty.
+
+**Not checked:** a real second PC or phone (two Edge profiles on this
+PC stood in for it), a restaurant with a barman or an errand helper,
+staff in the middle of a job at the moment of the login, a slow line,
+live.
+
 ## Not in any option (small, for later)
 
 - The login background is a 2.8 MB PNG; as a JPG or WebP it would be
@@ -516,8 +625,9 @@ and write to `ops/loadtime/out/`, which is not in git):
 - `node ways-in.mjs <label> <test address> <address>`: the four ways
   in and the staff check (new account with three staff, two reloads,
   reopen with the graphics memory emptied, the same account from a new
-  browser, a phone-size sign-up, a picture of the first screen). Prints
-  PASS/FAIL per check. **Local copy only**: it creates two test
+  browser with its staff in place and still on the server 20 s later,
+  a phone-size sign-up, a picture of the first screen). Prints
+  PASS/FAIL per check, 17 in all. **Local copy only**: it creates two test
   accounts. The test address must serve a build that exposes the game
   to the script: the same build command with
   `$env:NODE_ENV='development'` and `--mode development`, in a second

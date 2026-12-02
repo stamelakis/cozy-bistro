@@ -79,6 +79,9 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
   the old 8/6/6 s stay only as the way out (rules + tests: `v2/src/game/openingRules.ts`).
   New players start on Medium (`START_QUALITY`). Rejected: deleting the waits (a returning
   player taken for new loses the staff roster), a wall clock (a frozen page uses it up).
+- **An empty staff list on the page proves nothing about the server's staff (2026-12-02):**
+  the leftover-staff clean-up waits while the list is empty and the server has staff; a saved game put in
+  after a login rebuilds the figures (`game/staffRosterRules.ts`, tested). Rejected: the fresh-start flag.
 - **Money rules are pure functions with tests (guest wishes, 2026-11-23):**
   `wish_rules.rs` decides and returns "what to write"; `restaurant_sim.rs`
   only reads rows and applies it. The $60-a-game-day ceiling comes from the
@@ -114,9 +117,8 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
   auto-shopping without auto_shop_enabled AND an active errand helper. The H.14
   ordering fallback is gated on roster presence: it is for BUSY staff, not ABSENT staff.
   Rejected: letting the 24/7 economy run unstaffed (it drained wallets with zero sales).
-- **Litter is manual (0149af8):** pieces persist (cap 12) until the player
-  taps ♻ (+$2, client drips claims every 2.6s; server claim_recycle cooldown
-  2.5s). Rejected: passive auto-recycle income.
+- **Litter is manual (0149af8):** pieces persist (cap 12) until the player taps ♻ (+$2, client drips
+  claims every 2.6s; server claim_recycle cooldown 2.5s). Rejected: passive auto-recycle income.
 - **Season reset is ACCOUNT-scoped (773f317):** auth_record.season_gen_done +
   process_season_reset (stamp+wipe in one transaction). localStorage marker is
   only a per-browser hint. Rejected: per-browser marker alone — it wiped the
@@ -131,11 +133,9 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
   (Engine.toggleDock). Desktop hides sidebar .cb-hud-buttons; mobile hides the
   dock and keeps ALL its old layouts via `position:fixed !important`
   overrides on .cb-floorsel/.cb-cameracontrols — never break those overrides.
-- **Demand model is absolute, not %-of-seats** (Andreas's explicit call):
-  1★=6 … 5★=140 geometric, LINE_ALLOWANCE 10.
-- Claim-style reducers: owner gate → `last_*_micros` cooldown with silent
-  `Ok(())` → effect + stamp in one update → record_money_event (copy
-  claim_tip_bonus).
+- **Demand model is absolute, not %-of-seats** (Andreas's explicit call): 1★=6 … 5★=140 geometric, LINE_ALLOWANCE 10.
+- Claim-style reducers: owner gate → `last_*_micros` cooldown with silent `Ok(())` → effect + stamp
+  in one update → record_money_event (copy claim_tip_bonus).
 
 ## Data on this PC
 - Docker image `cozybistro-stdb:<version>` (~300 MB): the server image we

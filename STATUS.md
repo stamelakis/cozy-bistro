@@ -5,8 +5,7 @@ Updated: 2026-12-02
 **Status:** ✅ THE GAME IS BACK since 2026-11-23, from zero, on our own
 server: SpacetimeDB 2.3.0 on the shared Hetzner box, players' address
 `wss://db.cozy-bistro.com`. Live (cozy-bistro.com) and staging connect;
-`dunnin` (the admin) is signed up on both. Guest wishes are live since
-23 Nov and were checked in the live game by Andreas on 27 Nov.
+`dunnin` (the admin) is signed up on both.
 LIVE has a second account with a restaurant (id 4097, played 10 minutes
 on 23 Nov); who it is, is not known. Runbook, design and all test
 results: `ops/backend/README.md`. Testers were told on 29 Nov. **By
@@ -21,9 +20,9 @@ Leftover: the old folder
 can't delete it (a "deny delete" rule). Andreas can, in Explorer.
 
 **Disk growth:**
-- 28 Nov: 217 MB of 7.8 GB. **2 Dec 09:57 UTC: 216 MB (3%).** The nightly job of 30 Nov removed
-  old log pieces for the first time (staging); database up 2 s later,
-  a backup every night (25–29 MB).
+- **2 Dec 09:57 UTC: 216 MB of 7.8 GB (3%)**; 28 Nov: 217 MB. The
+  nightly job of 30 Nov removed old log pieces for the first time; a
+  backup every night (25–29 MB).
 - Live's log: 86 MB in 9.5 days, about 9 MB a day (0.4–0.5 MB per hour
   awake). Growth with real players is still NOT measured: nobody played
   (about 35 minutes of play in ten days).
@@ -67,7 +66,7 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
    after it and see the chef and the CLOSED door. And the faster
    opening, steps A and B (`6a34e4f`, `5f35015`): time one first visit
    on live after it (`node ops/loadtime/visitor.mjs`) and type in the
-   login form while the bar moves.
+   login form while the bar moves. And the staff fix (`de82ccf`).
 3. [auto] (after #2) Fix "plates vanish after use" (Andreas chose A
    and approved this line, 29 Nov; `docs/decisions/vanishing-plates.md`).
    The plate note survives the guest tick's write-back, as a rule with
@@ -90,15 +89,21 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
    bar; on PC the Recipes dropdown jumps over the top bar half a second
    after opening (may be the test browser's size; check first). Done
    when: both open properly on a local run, phone and PC size.
-6. [auto] Staff missing after a login from another browser or PC
-   (**approved by Andreas on 2 Dec**; older than step A;
-   `docs/decisions/loading-speed.md`, "The four ways in"): the restaurant opens, but no
-   staff figure stands in it and the server has no staff any more.
-   Page only. Done when: a rule with a test; `node ways-in.mjs` shows
-   the staff in place and still on the server after such a login; a
-   new account and a reload still pass.
+6. [you: approve] The account's saved game is overwritten by an empty
+   one after a login on a browser that has shown the login page before
+   (found 2 Dec; `docs/decisions/loading-speed.md`, "Staff after a
+   login from another browser"). Proposed, page only: a logged-out
+   page saves nothing; after a login, a browser that holds only an
+   untouched empty game takes the account's saved game whatever its
+   size, and never sends the empty one to the server. Done when: a
+   rule with tests; on a local server a login on a browser that showed
+   the login page before shows the account's staff, and the server's
+   saved game still has them 3 minutes later; `node ways-in.mjs`
+   still passes.
 
 **Waiting on Andreas:**
+- **Saved game overwritten after a login (Next #6): fix it as
+  proposed?** Reply "ok" or what to change.
 - **Drinks (B chosen): is the "done when" line right?** It is in
   `docs/decisions/drinks-without-barman.md`, "Chosen: B". Reply "ok"
   or what to change. And: should guests also order side dishes, so
@@ -141,10 +146,15 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
   shows a real error screen; ask him to retry and screenshot it.
 
 **Known problems:**
-- A login from another browser or PC opens the restaurant WITHOUT its
-  staff (no figures, none on the server; local copy, old page too; a
-  reload should bring them back, not checked). Next #6; record in
-  `docs/decisions/loading-speed.md`, "The four ways in".
+- Staff missing after a login from another browser or PC: fixed on
+  local `main` (`de82ccf`) for a browser that never opened the game;
+  still so on LIVE until the page push in Next #2.
+- NOT fixed (found 2 Dec, Next #6): after a login on a browser that
+  has shown the login page before, a young account's saved game
+  (before day 10, tier 1) is never loaded (no staff shown) and within
+  two minutes an empty game is saved over it on the server. Local
+  copy, one run; the first browser still holds the real game. Not
+  tried on live; that code is from June and is live.
 - A first visit froze 24–37 s: fixed on local `main` (steps A and B,
   longest stop now 0.5–0.7 s on this PC), still so on LIVE until the
   page push in Next #2. Not checked on a phone or another PC.
@@ -170,28 +180,24 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
 - Event switch froze Andreas's screen 10–20 s on staging (29 Nov).
   Not reproduced locally (6 ms; 70 ms with the winter look). Open
   until he tries it again. Likely the same cause as the slow opening
-  (new graphics programs; not tested).
+  (not tested).
 - Winter look, known limits: the player's own roof (seen only when
   zoomed far out) has no snow; the roofline lights sit at the top of
   the ground floor, also on taller restaurants (not looked at there).
 - Seen 23 Nov on PC, older than the wishes: the round tap badges (👋, 🥄,
   ♻, now ⚡/🎂) draw over the top bar when the camera puts a guest under
   it. Not fixed.
-- The uptime check worked for real on 30 Nov 10:05 UTC (Docker restart
-  on the box: database back in 20 s, mail logged as sent). Not tested:
-  the nightly job's failure mail, and growth with real players.
-- A skipped nightly run sends no mail. After the lock fix that only happens
-  when two runs really overlap, but nothing warns if backups stop for
-  another reason. Idea: a "newest backup is older than 36 h" alert.
+- Not tested: the nightly job's failure mail, and growth with real
+  players. Nothing warns if the nightly backups stop (a skipped run
+  sends no mail). Idea: a "newest backup is older than 36 h" alert.
 - Tester-facing: litter no longer pays passively and unstaffed restaurants
   earn/spend nothing — intentional, but expect "is this a bug?" feedback.
-  The banner (`c43df82`) says why once it is live (Next #2). Checked on
-  a local run only; the bar cases and the old plates and ingredient
-  lines with their new buttons by tests, not on screen.
+  The banner (`c43df82`) says why once it is live (Next #2).
 - Minor, by design: greet/stir/bus badges hide while visiting; critic sweep
-  averages ~1/hour so it's rarely seen live (admin 🧪 EVENT TESTS can force it).
+  averages ~1/hour so it's rarely seen live.
 
 ## History
+- 2026-12-02: Staff stay after a login from another browser or PC (was Next #6; page only, not pushed). Measured first on the old page: such a page holds an empty game until the account's saved game arrives 5.4 s after "Log in"; 0.6 s after the login its clean-up of leftover staff removed all three staff from the server, and when the saved game came nobody built the figures. A reload brought them back. Now a small rule (`v2/src/game/staffRosterRules.ts`, 19 new tests, 85 pass, type check clean): the clean-up waits while the page's list is empty and the server has staff; the saved game's figures are built and put at the server's places; the "Setting up" screen waits for them (up to 14 s, only while a saved game is on its way). `node ways-in.mjs`, now 17 checks, all pass on a local server with real Edge: after such a login chef and both waiters stand in place when the screen lifts (6.4 s after "Log in") and the server keeps all three, also 20 s later; new account, two reloads, reopen, phone size pass. NOT covered, found on the way and bigger: on a browser that has shown the login page before, a young account's saved game is never loaded and is overwritten by an empty one (new Next #6, waits for Andreas). Not checked: a real second PC or phone, a barman or errand helper, live. Record: `docs/decisions/loading-speed.md`, "Staff after a login from another browser". de82ccf
 - 2026-12-02: Faster opening, step B built (was Next #6; page only, not pushed). The page no longer waits, frozen, for the graphics card: before each picture it checks that everything on screen is ready and otherwise skips the 3D picture for that frame (`v2/src/scene/ProgramGate.ts`); the programs are handed over 2 at a time, the people-model measuring and texture sending are spread over frames, the first picture is drawn in about twenty slices. A real loading screen with a bar; with the login form up it shrinks to a strip at the bottom (`v2/src/ui/LoadingCover.ts`). Rules in `v2/src/game/graphicsWarmupRules.ts`, 22 new tests, 66 pass, type check clean. Local copy, real Edge, empty profile, 6 runs: longest stretch without a new frame on a first visit 0.48–0.70 s (step A: 9–15 s), login form at 1.1–2.4 s, the 3D picture behind it at 8.2–8.7 s; reload: form 0.4–0.6 s, picture 2.3–2.4 s. Typing in the form while the bar moves works at PC and phone size (pictures taken). `node ways-in.mjs`: 15 checks pass. The "1 s" line is met in 6 of 6 runs, with a small margin: building the scene is one piece of script of 0.5–0.7 s, once 1.05 s on a busier PC. Rejected after measuring: all programs at once (3 s stop), the first picture in one frame (0.6–0.8 s, sometimes 3–4 s). Not checked: a real phone, another PC or graphics card, a browser without background building, live. New script `ops/loadtime/trace.mjs`. Record: `docs/decisions/loading-speed.md`, "Step B, built and measured". 5f35015
 - 2026-12-02: Andreas approved the fix for "staff missing after a login from another browser or PC" with its "done when" line (Next #7, now `[auto]`). Nothing built yet.
 - 2026-12-02: Faster opening, step A built (Next #6; page only, not pushed). New players start on Medium (a saved choice is kept); the login form, a new account's plot and the staff reveal wait for the server's first answer instead of 8, 6 and 6 s (the old clocks stay as the way out; rules in `v2/src/game/openingRules.ts`, 12 new tests, 45 pass, type check clean); the season-reset check lost a wait of up to 1.8 s (not in the plan, same kind); the first screen says the graphics are being prepared. Local copy, real Edge, empty profile: first visit, scene ready 9.1–15.3 s over 9 runs (before 24–37 s), login form on a reload 1.8–3.8 s (before 8.4–8.8), restaurant 0.3–1.1 s after "Create account" (before 15 s), logged-in reload 2.6–3.2 s (before 13–16 s), and a logged-in player no longer sees the login form flash by. New script `ops/loadtime/ways-in.mjs`, 15 checks pass: new account, two reloads and a reopen with the graphics memory emptied (every staff member at the server's place when the screen lifts, moved 0 in the next 3 s), old account from a new browser, phone size, first screen. NOT met as written: "within 13 s" held in 7 of 9 first visits (13.9 and 15.3 s in the other two, the PC was busy with other programs). Found on the way: staff missing after a login from another browser, on the old page too (Next #7). Not checked: a real phone, another PC, a slow line, a server that never answers (tests only), live. Record: `docs/decisions/loading-speed.md`, "Step A, built and measured". 6a34e4f
