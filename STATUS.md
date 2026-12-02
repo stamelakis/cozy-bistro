@@ -91,7 +91,8 @@ security change). Andreas can delete it in Explorer, or just leave it.
    shows, washing makes them clean again and the total stays the same
    over 10 visits with the page open; then on staging Andreas sees
    plates being washed. Live needs his separate OK.
-4. [you: approve] Look into drinks without a barman. On the page every
+4. [auto] Look into drinks without a barman (approved by Andreas,
+   2 Dec; changes no game code). On the page every
    drink is made "at the bar", and a new restaurant has no barman, so
    the drink the tutorial asks for may never be served. Seen while
    building the banner, not looked into. Done when: it is known whether
