@@ -1,9 +1,9 @@
 # A new restaurant cooks nothing until Auto-shop is on (2 Dec 2026)
 
 Status: DECIDED, not built. **Andreas chose A on 2 Dec 2026, with the
-doors closed while the tutorial is building** (both as recommended).
-Waiting on him: is the "done when" line under "Chosen: A, doors
-closed" right?
+doors closed while the tutorial is building** (both as recommended),
+and approved the "done when" line under "Chosen: A, doors closed" the
+same day. Live needs his separate OK.
 This was a look, not a fix. No game code was changed, nothing was
 published or pushed. Live and staging were only read (SELECT). The runs
 below were on a throwaway local server on this PC, 2 Dec 2026,
@@ -240,7 +240,7 @@ The plan, all in the page:
    guest" step; pressing Skip opens it at once. Restaurants that
    already exist are not touched.
 
-**Proposed "done when":** `npm run test:page` has tests for the two
+**"Done when" (approved by Andreas, 2 Dec 2026):** `npm run test:page` has tests for the two
 new banner lines (Auto-shop off, no helper, both fine, tutorial still
 running) that fail without the change. On a throwaway local server:
 (1) a fresh account that follows the tutorial gets no guest before the
