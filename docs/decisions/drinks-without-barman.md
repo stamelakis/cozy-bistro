@@ -1,6 +1,9 @@
 # Drinks without a barman (2 Dec 2026)
 
-Status: WAITING on Andreas: **A, B or C?** (recommended: A)
+Status: DECIDED, not built. **Andreas chose B on 2 Dec 2026** (the chef
+makes drinks until there is a bar; the recommendation was A). Waiting on
+him: is the "done when" line under "Chosen: B" right, and should guests
+also order side dishes (yes/no)?
 This was a look, not a fix. No game code was changed, nothing was
 published or pushed, and live and staging were not touched. Everything
 below was seen on a throwaway local server on this PC, 2 Dec 2026,
@@ -178,6 +181,75 @@ A side question for the same answer, yes or no: **should guests also
 order side dishes** (for example 30% of orders, like starters and
 desserts)? Today fries can be put on the menu and never sell. That is a
 money rule too, so it would be its own small item with tests.
+
+## Chosen: B (2 Dec 2026)
+
+Nothing is built yet. This is the plan and the line that says when it
+counts as done; building starts when Andreas says the line is right.
+
+### What changes for a player
+
+- **No bar on the floor:** about every second guest at a table adds a
+  drink from the menu (the same share as on a floor with a bar today).
+  The chef makes it, the waiter carries it out, it is served in a glass.
+  Only drinks the kitchen can make are ordered: iced tea needs a
+  counter, coffee a coffee machine.
+- **Bar counter and barman on the floor:** exactly as today. The barman
+  makes every drink, bar seats work, the chef is free for food.
+- **Menu without a main course:** guests who order a drink get it (the
+  chef makes it). If the kitchen cannot make any drink on the menu, the
+  guest orders another dish instead. No more two-minute walk-outs.
+- **Banner:** a new line "No barman" for the one case left: guests on
+  bar seats while the barman is benched or gone.
+- **Staff panel:** the barman's card says he needs a bar counter
+  (tier 3), so nobody hires him at tier 2 for nothing.
+- The tutorial's "add a drink" step stays; it is true now.
+
+### What it does to the money (estimate, to be measured)
+
+Today a tier-1 guest spends about $55 on average (pasta $44, sometimes a
+salad or a fruit cup). With an $18 iced tea on every second order that
+becomes roughly $64, about a sixth more, minus the tea and sugar. The
+chef also gets one more thing to make for half the guests, so a busy
+kitchen serves a little slower. The build measures both on a local run
+and writes the numbers here before anything goes to staging.
+
+### What the build must respect (for the session that builds it)
+
+- Money rules are pure functions with tests (`CLAUDE.md`, Decisions):
+  the order rule moves out of `build_server_order` into a rule file
+  under `v2/spacetime/rules-tests/` and returns "what to order".
+- "bar" on a ticket means three things today: the barman cooks it
+  (`auto_place_next_course`, `place_order`, the ticket auto-claim), it
+  uses a **glass** not a plate (dish reservation and the satisfaction
+  bonus read `appliance == "bar"`), and the page mirrors it
+  (`GuestSpawner.mirrorGuestOrder`). A chef-made drink must still count
+  as a glass. Choose one way and say which: keep "bar" on the order and
+  let the chef claim it on a floor without bar service, or stamp the
+  recipe's own station and decide glass or plate from the recipe.
+- Staffing gates stay (`CLAUDE.md`, Decisions): no chef, no drink.
+- The page must build with bindings from before and after; no schema
+  change is expected.
+- Vanishing plates (Next #3) is not fixed yet, so glasses will vanish
+  the same way plates do. B does not wait for it and does not fix it.
+- Server changes go to `dunnin-staging` first; live needs Andreas's OK.
+
+### Proposed "done when" line (waiting for Andreas's OK)
+
+Done when:
+1. `npm run test:server` has tests for the order rule that fail without
+   the change: no bar → about half the table guests add a drink, only
+   one the kitchen has the station for, made by the chef; bar and
+   barman → the same orders as today; no main course → never an order
+   nobody can make.
+2. `npm run test:page` covers the banner's "No barman" line.
+3. On a local server, a tier-1 restaurant with the tutorial menu takes
+   20 guests: some get an iced tea made by the chef, in a glass, and
+   pay for it; with the pasta off the menu guests are served instead of
+   walking out; the money per guest before and after is written here.
+4. On staging Andreas sees a guest get an iced tea in a restaurant
+   with no bar.
+Live is a separate step with his OK.
 
 ## Seen on the way (not part of this item, nothing fixed)
 
