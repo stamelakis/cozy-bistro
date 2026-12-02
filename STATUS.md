@@ -2,20 +2,17 @@
 
 Updated: 2026-12-02
 
-**Status:** ✅ THE GAME IS BACK since 2026-11-23 06:30 UTC, from zero, on our
-own server: SpacetimeDB 2.3.0 on the shared Hetzner box, players' address
-`wss://db.cozy-bistro.com`. cozy-bistro.com was redeployed from `main` and
-connects (seen in a browser). Staging connects too since 23 Nov 11:25 UTC.
-`dunnin` (the admin) is signed up on LIVE and on STAGING.
-**Guest wishes are LIVE since 23 Nov 16:17 UTC** (server on both databases,
-page pushed one minute later, commit `98dd26f`, tag `deploy-2026-11-23-1`)
-and **checked in the live game by Andreas on 27 Nov**: both wishes paid.
-LIVE has a second account with a
-restaurant (id 4097, played 10 minutes on 23 Nov); who it is, is not known.
-Runbook, design and all test results: `ops/backend/README.md`. Testers were
-told on 29 Nov (Andreas's short Discord post). **By 2 Dec: no new account,
-no feedback** (`docs/decisions/tester-feedback.md`). Note: `cozybistro.gr`
-does not exist; the only live address is cozy-bistro.com.
+**Status:** ✅ THE GAME IS BACK since 2026-11-23, from zero, on our own
+server: SpacetimeDB 2.3.0 on the shared Hetzner box, players' address
+`wss://db.cozy-bistro.com`. Live (cozy-bistro.com) and staging connect;
+`dunnin` (the admin) is signed up on both. Guest wishes are live since
+23 Nov and were checked in the live game by Andreas on 27 Nov.
+LIVE has a second account with a restaurant (id 4097, played 10 minutes
+on 23 Nov); who it is, is not known. Runbook, design and all test
+results: `ops/backend/README.md`. Testers were told on 29 Nov. **By
+2 Dec: no new account, no feedback**
+(`docs/decisions/tester-feedback.md`). `cozybistro.gr` does not exist;
+the only live address is cozy-bistro.com.
 
 **In progress / unfinished:** nothing. The install is finished: the box
 leftovers (old scripts, old key, .bak copies, including two in
@@ -97,6 +94,14 @@ security change). Andreas can delete it in Explorer, or leave it.
    bar; on PC the Recipes dropdown jumps over the top bar half a second
    after opening (may be the test browser's size; check first). Done
    when: both open properly on a local run, phone and PC size.
+6. [auto] Prep: why the game opens slowly (Andreas, 2 Dec, staging in
+   Edge on PC; `docs/decisions/tester-feedback.md`, "Andreas on
+   staging"). Measure where the time goes from the address to a
+   playable restaurant, on staging and live; no game code changed.
+   Done when: `docs/decisions/loading-speed.md` has the numbers and
+   2–3 options with a recommendation, and "Waiting on Andreas" asks
+   "Faster opening: A, B or C?".
+7. [you: pick A, B or C] (after #6) Make the game open faster.
 
 **Waiting on Andreas:**
 - **Drinks (B chosen): is the "done when" line right?** It is in
@@ -151,7 +156,11 @@ security change). Andreas can delete it in Explorer, or leave it.
 - Plates vanish after use (found 29 Nov, NOT fixed, every guest; fix
   chosen, Next #3): a used plate never comes back dirty. Staging ran
   down to 0 plates; guests still eat and pay. LIVE on 2 Dec:
-  `dishware_pool` has no rows at all.
+  `dishware_pool` has no rows at all. Andreas saw it on staging on
+  2 Dec: plates bought, soon "37 / 54 (LEAK 17)".
+- On staging and live the red banner covers the Pantry's tabs after
+  its own "Open Pantry" button (Andreas, 2 Dec). Fixed in `c43df82`,
+  local `main` only, live with Next #2.
 - Leftover guests ate free: fixed on STAGING (`6b10c28`), still on
   LIVE until the next live publish. Rare there (needs an empty menu).
 - Staging's catalogs (recipes, ingredients, furniture) were ALL empty

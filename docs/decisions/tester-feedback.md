@@ -239,3 +239,27 @@ and the old plates / ingredient lines with their new per-line buttons
 - Every drink is made "at the bar" on the page, so a tier-1 restaurant
   (no barman yet) may never serve the drink the tutorial asks the player
   to add. Not looked into.
+
+## Andreas on staging, 2 Dec (PC, Edge)
+
+He opened staging to try the Christmas event and reported three things
+before reaching the event itself:
+
+1. **The game took long to open** ("it stuck quite a while"). How long
+   and on which screen is not known yet. Measured the same day: the
+   page's one script is 1.9 MB, 0.5 MB as sent, and downloads in under a
+   second, so the download is not the cause. Not looked into further;
+   prep item in STATUS ("why the game opens slowly").
+2. **The red plates line covered the Pantry's tabs** after he pressed
+   its "Open Pantry" button, until it went away by itself. Already
+   fixed in `c43df82` (the banner steps aside while Staff, Pantry or
+   Recipes is open), but that commit is on local `main` only: staging
+   and live still have the old banner until the page push in Next #2.
+3. **Plates still leak:** he bought plates, and soon after the Dishware
+   card read "37 clean, 0 dirty, 0 washing, 0 in use = 37 / 54
+   (LEAK 17)". This is the known "plates vanish after use" (Next #3,
+   `vanishing-plates.md`), not a new fault.
+
+Seen in his picture, not looked into: the Pantry lists every ingredient
+(Truffle, Caviar…) with stock 8 at stock size 5, "483 / 310", and
+"Waiting for first auto-shop..." under an Auto-shop that is ON.
