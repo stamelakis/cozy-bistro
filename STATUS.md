@@ -11,11 +11,11 @@ connects (seen in a browser). Staging connects too since 23 Nov 11:25 UTC.
 page pushed one minute later, commit `98dd26f`, tag `deploy-2026-11-23-1`)
 and **checked in the live game by Andreas on 27 Nov**: both wishes paid.
 LIVE has a second account with a
-restaurant (id 4097, last played 23 Nov 10:01 UTC); who it is, is not known.
-Runbook, design and all test results: `ops/backend/README.md`. Testers have
-NOT been told yet; the message for them is drafted
-(`docs/decisions/discord-back.md`) and waits for Andreas's yes. Note: `cozybistro.gr` does not exist; the only live
-address is cozy-bistro.com.
+restaurant (id 4097, played 10 minutes on 23 Nov); who it is, is not known.
+Runbook, design and all test results: `ops/backend/README.md`. Testers were
+told on 29 Nov (Andreas's short Discord post). **By 2 Dec: no new account,
+no feedback** (`docs/decisions/tester-feedback.md`). Note: `cozybistro.gr`
+does not exist; the only live address is cozy-bistro.com.
 
 **In progress / unfinished:** nothing. The install is finished: the box
 leftovers (old scripts, old key, .bak copies, including two in
@@ -50,30 +50,23 @@ folder itself can't be deleted: it carries an "Everyone: deny delete" rule
 that the Codex sandbox put on it. Claude leaves it (changing that rule is a
 security change). Andreas can delete it in Explorer, or just leave it.
 
-**Disk growth (watch for a few days before telling testers):**
-- 22 Nov 21:36 UTC: 13 MB used of 7.8 GB (fresh, two empty databases).
-- 23 Nov 06:29 UTC: 26 MB used. The live database's log grew 12 MB in 8.8 h
-  with one idle restaurant: about 33 MB a day, the same as in the lab (36).
-- 23 Nov 16:15 UTC: 170 MB used; live log 138 MB in three pieces, staging
-  17 MB. That is 144 MB in 9.8 h, about ten times the idle rate. Why was
-  not looked into; a connected player alone writes about 7 MB an hour
-  (README), and restaurant 4097 was played until 10:01 UTC. The
-  by-hand nightly run of 16:15 did its first real prune step (dropped the
-  oldest snapshot, "removed 0 old log piece(s)"), database fine after.
-  Backups are now 24 MB each (were 2.3 MB).
-- 28 Nov 20:04 UTC: 217 MB used (3%). Live log 142 MB (+4 MB in 5 days),
-  staging 57 MB (+40). Low because **live was asleep most of the week**:
-  SpacetimeDB loads a database only when someone connects, and the nightly
-  restart puts it back to sleep. Live woke only 23 Nov 16:16 and 27 Nov
-  22:20 (a player). Harmless for players: restaurants of offline owners
-  are frozen anyway and paid in one go on return (`restaurant_sim.rs`,
-  "on-demand freeze"). Its newest log piece grew 60 MB in about 16.5 h
-  awake, about 3.6 MB an hour. No log piece removed yet ("2 proven
-  snapshots, nothing to prune" each night). So the real growth with
-  players is still unmeasured; read again a few days after testers return.
-- Next reading: `df -m /opt/cozy-bistro/data` and
-  `du -sm /opt/cozy-bistro/data/replicas/*/clog` on the box; check that
-  `/var/log/cozybistro-nightly.log` says "removed N old log piece(s)".
+**Disk growth:**
+- 22 Nov: 13 MB of 7.8 GB (fresh). 23 Nov 16:15 UTC: 170 MB. 28 Nov:
+  217 MB (3%).
+- **2 Dec 09:57 UTC: 216 MB (3%).** The nightly job of 30 Nov removed
+  old log pieces for the first time ("removed 4 old log piece(s)",
+  staging); database up 2 s later, a backup every night (25–29 MB).
+- Live's log: 86 MB in 9.5 days, about 9 MB a day (0.4–0.5 MB per hour
+  awake). Growth with real players is still NOT measured: nobody played
+  (about 35 minutes of play in ten days).
+- **Which folder is which:** `/opt/cozy-bistro/data/replicas/2000003` is
+  LIVE, `2000001` is STAGING (seen 2 Dec: only 2000003 is written while
+  live is in use; its `module_logs` match `spacetime logs dunnin`). The
+  28 Nov note had them swapped, so "live slept most of the week" was
+  wrong: live is awake about 19 h a day. Any browser that opens the page
+  wakes it, and it stays awake until the 03:32 UTC restart.
+- Next reading (a week after the next Discord post): `df -m
+  /opt/cozy-bistro/data`, `du -sm /opt/cozy-bistro/data/replicas/*/clog`.
 
 **Next:**
 1. [you: try the Christmas event on staging] Christmas (holiday) event,
@@ -100,16 +93,11 @@ security change). Andreas can delete it in Explorer, or just leave it.
    off until 15 Dec. Target: by 12 Dec. Then a look on 15 Dec that it
    switched on by itself, and on 7 Jan that it ended. Done when: the
    "Done when" line in the decision page.
-3. [auto] Prep: on or after 2 Dec, read-only on the box: the tester
-   feedback rows on live (the table behind Dev tools → 💬 FEEDBACK INBOX,
-   SELECT only), who signed up and played, and a disk-growth reading
-   with players. Write a short summary with 2–3 proposed tweaks into
-   `docs/decisions/tester-feedback.md`. Changes no code, sends nothing.
-   Done when: "Waiting on Andreas" asks "Feedback tweaks: A, B or C?".
-4. [you: tester feedback] (after #3) Pick which tweaks to make to the
-   command bar, manual litter and staffing gates (one-liners in
-   `v2/src/ui/CommandDock.ts`).
-5. [auto] (after #2) Fix "plates vanish after use" (Andreas chose A
+3. [you: answer "Feedback tweaks: A, B or C?"] Then build the chosen
+   tweak (page only; `docs/decisions/tester-feedback.md`). It goes live
+   with the next page push, so after #2. No change is proposed for the
+   command bar or the manual litter: no tester has said anything yet.
+4. [auto] (after #2) Fix "plates vanish after use" (Andreas chose A
    and approved this line, 29 Nov; `docs/decisions/vanishing-plates.md`).
    The plate note survives the guest tick's write-back, as a rule with
    a test, after a look at why the page changes plate counts by
@@ -142,20 +130,35 @@ security change). Andreas can delete it in Explorer, or just leave it.
      street, Winter Lodge still yours.
   Report: "όλα οκ", or the step number that looked wrong (a screenshot
   helps). After that comes the question "live now?".
+- **Feedback tweaks: A, B or C?** (`docs/decisions/tester-feedback.md`,
+  read 2 Dec.) No tester feedback and no tester account exists. The one
+  outside player (23 Nov) skipped the tutorial, hired nobody, saw no
+  guest in 10 minutes and left; the main screen never says why.
+  **A** (recommended): the top warning banner also says "no waiter /
+  no chef / empty menu", with a button to the right panel. **B**: A,
+  plus a line on the login card "old accounts are gone, tap Sign up".
+  **C**: change nothing, read again in a week.
+- Did the mail "🟠 Cozy Bistro: η βάση έπεσε και επανήλθε" arrive on
+  30 Nov, about 12:05 Athens? (yes/no; the box logged it as sent.)
+- Want a short second Discord call tied to the Christmas event? Say so
+  and it is drafted for you to post.
 - Other projects, his call: (a) the live `/opt/offsite-push.sh` is newer than
   its copies in the TakeaSeat repo (`server/offsite-push.sh`) and the
   education repo (`ops/offsite-push.sh`); neither copy has the webstudio and
   cozybistro lines, so installing a repo copy would drop them. (b) The
   education repo has three unpushed commits from the install (`fd35a37`
   Caddyfile + compose network, `b6d55e4` and `8c433c6` BOX.md); the live
-  files already match them.
+  files already match them. (c) Docker on the shared box restarted on
+  30 Nov 10:04 UTC; every site was away about a minute and came back by
+  itself. Why was not looked into.
 - Still open from earlier: the friend's iPhone black screen — next failed boot
   shows a real error screen; ask him to retry and screenshot it.
 
 **Known problems:**
 - Plates vanish after use (found 29 Nov, NOT fixed, every guest; fix
-  chosen, Next #5): a used plate never comes back dirty. Staging ran
-  down to 0 plates; guests still eat and pay. LIVE not looked at.
+  chosen, Next #4): a used plate never comes back dirty. Staging ran
+  down to 0 plates; guests still eat and pay. LIVE on 2 Dec:
+  `dishware_pool` has no rows at all.
 - Leftover guests ate free: fixed on STAGING (`6b10c28`), still on
   LIVE until the next live publish. Rare there (needs an empty menu).
 - Staging's catalogs (recipes, ingredients, furniture) were ALL empty
@@ -175,8 +178,9 @@ security change). Andreas can delete it in Explorer, or just leave it.
 - Seen 23 Nov on PC, older than the wishes: the round tap badges (👋, 🥄,
   ♻, now ⚡/🎂) draw over the top bar when the camera puts a guest under
   it. Not fixed.
-- Not tested: the owner mails of the nightly job and the uptime check (no
-  incident so far), and growth with real players.
+- The uptime check worked for real on 30 Nov 10:05 UTC (Docker restart
+  on the box: database back in 20 s, mail logged as sent). Not tested:
+  the nightly job's failure mail, and growth with real players.
 - A skipped nightly run sends no mail. After the lock fix that only happens
   when two runs really overlap, but nothing warns if backups stop for
   another reason. Idea: a "newest backup is older than 36 h" alert.
@@ -190,6 +194,7 @@ security change). Andreas can delete it in Explorer, or just leave it.
   in-game flows there are verified by Andreas, not me.
 
 ## History
+- 2026-12-02: First reading after the testers were told (read-only on live and the box). Feedback inbox empty, no new account since 23 Nov, no sign-up attempt since the 29 Nov post; the one outside player skipped the tutorial and left after 10 minutes without a guest. Disk 216 MB (3%), first real trim on 30 Nov. Corrected: the live log folder is `2000003`, live is awake about 19 h a day. Summary and options A/B/C: `docs/decisions/tester-feedback.md`.
 - 2026-11-29: Leftover guests fixed (Next #2). A guest who sat down while the server could not build an order ate one dish, paid nothing and was not counted: the guest tick wrote its older copy of the row over the order saved a moment before. Now a small rule decides (`guest_tick_rules.rs`: never replace a saved order with an empty one). 7 new tests, 56 pass, 3 fail with the old behaviour. Local server: old code, 3 such guests left unpaid; new code, 3 such guests (recipe list emptied, then refilled) each ate both dishes, paid 2200 cents and were counted. Published to `dunnin-staging` 16:41:37 UTC with no data change; the staging restaurant was asleep, so no guest has run through it there yet. LIVE not touched. Found on the way: plates vanish (Known problems). 6b10c28
 - 2026-11-29: Testers told the game is back. Andreas posted a SHORT Discord message himself (back at cozy-bistro.com, everyone starts from zero, sign up again, use 💬 Feedback), not the long draft; Patch 12/13 notes were not posted (he found the long version unimportant). The long draft stays in `docs/decisions/discord-back.md` for reference.
 - 2026-11-29: Next #0 done. Box readings on 28 Nov: nightly backups 24–28 Nov all made, disk 3%; live database asleep between visits (see "Disk growth"). With Andreas's yes, the six install leftovers were deleted on 29 Nov; a listing shows them gone and the live fstab, offsite-push.sh and edu-admin Caddyfile/compose untouched, game container up. Old OneDrive folder: config lines removed, folder kept (Codex deny-delete rule).

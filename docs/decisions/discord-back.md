@@ -86,6 +86,9 @@ If one of them is not green on posting day, remove that claim or wait.
   Put the trimming claim back only after the log shows "removed N old
   log piece(s)".
 
+  Seen on 2 Dec: the run of 30 Nov logged "removed 4 old log piece(s)"
+  (staging's database), so the trimming claim is true now.
+
 Already true today: own server, a backup restored successfully (23 Nov, on
 the PC), the uptime check runs every 5 minutes, sign-up works on a fresh
 database, and a saved login from the old server is never sent to the new

@@ -18,6 +18,7 @@ and the education repo's `ops/BOX.md`. **Touch only what is listed here.**
 | Backups | `/opt/backups/cozybistro-*.tar.gz.age` (7 kept, pushed off-site at 03:40) |
 | Backup key | public half `/opt/cozybistro-backup.pub`; private half only in Andreas's Bitwarden, entry `Cozy Bistro backup key (age)`, in its Password field |
 | Logs | `/var/log/cozybistro-nightly.log`, `/var/log/cozybistro-uptime.log` |
+| Which database is which folder | `data/replicas/2000003` = `dunnin` (live), `data/replicas/2000001` = `dunnin-staging` (checked 2026-12-02; an earlier reading had them swapped). The module's own log lines are in each folder's `module_logs/` |
 
 Databases on the server: `dunnin` (live game) and `dunnin-staging`.
 
@@ -91,7 +92,10 @@ On the box itself (install day, 2026-11-22):
 | First backup off-site | seen in Backblaze after the 03:40 push |
 | Restore (23 Nov): backup `cozybistro-20261123-065155` downloaded to the PC, decrypted with the private key, started as a throwaway server | passed: `dunnin` and restaurant 1 present, same database identity, same signing keys as the box |
 
-Not tested yet: the owner mails (no incident so far), growth with real players.
+First real incident, 2026-11-30 10:04 UTC: Docker on the box restarted.
+The uptime check restarted the database at 10:05:01, it answered again at
+10:05:21 and the «έπεσε και επανήλθε» mail is logged as sent. Not tested
+yet: the nightly job's failure mail, growth with real players.
 
 **Backups older than `cozybistro-20261123-065155` cannot be opened.** The
 first key pair's private half was deleted before it had been stored

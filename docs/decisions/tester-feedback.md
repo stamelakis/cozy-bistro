@@ -1,0 +1,175 @@
+# Tester feedback, first reading (2 Dec 2026)
+
+Status: WAITING for Andreas. Question in `STATUS.md`: "Feedback tweaks:
+A, B or C?". Everything below was read on 2 Dec 2026, 09:55–10:05 UTC,
+with SELECT and by reading logs. Nothing was changed, published or sent.
+
+## Short version
+
+- **There is no tester feedback.** The feedback inbox on live is empty.
+- **No tester has signed up.** Testers were told on 29 Nov (the short
+  Discord post). Since then: no new account, not even an attempt.
+- **One outside person ever played**, on 23 Nov, for 10 minutes. They
+  skipped the tutorial, hired nobody, never saw a guest served, and left.
+- **Disk is fine**: 216 MB of 8 GB (3%), the same as on 28 Nov. The
+  nightly job removed old log pieces for the first time on 30 Nov.
+- So the tweaks below rest on one real player, not on tester opinions.
+  For the command bar and the manual litter there is no evidence at all,
+  and no change is proposed there.
+
+## What was read
+
+### Feedback
+`feedback` (the table behind Dev tools → 💬 FEEDBACK INBOX): **0 rows**.
+Also empty: guestbook, restaurant reviews, visits to other restaurants,
+friendships. Chat is empty too, but chat messages are cleaned up by a
+timer, so that says little.
+
+### Accounts and play
+| Account | Signed up (UTC) | What they did |
+|---|---|---|
+| `dunnin` (Andreas, admin) | 22 Nov 21:43 | Four short visits: 22 Nov (setup), 27 Nov 16:52–16:58, 29 Nov 14:23–14:29, 30 Nov 22:33. Game day 21, $5,830. |
+| `11111111111` (not known who) | 23 Nov 09:50 | Played 09:51–10:01, never came back. Details below. |
+
+No other account exists. The server log holds every sign-up and every
+failed login: the last sign-up line is 23 Nov, and since 29 Nov there is
+no sign-up attempt and no failed login by anyone.
+
+**The one outside player, step by step** (restaurant 4097):
+1. First username was refused ("Username must be 3-20 characters"), the
+   second try `11111111111` worked.
+2. The tutorial is marked finished, but they own 4 pieces of furniture,
+   no staff and an empty menu. A full tutorial run needs at least 11
+   pieces, 3 hires and 5 dishes. So they pressed **Skip**.
+3. They spent $360 in three purchases, and wrote one chat message (it
+   has expired, so it cannot be read).
+4. Nine minutes with $9,640 untouched and **0 guests served**. The last
+   save is 10:01:03. They did not return.
+
+Why nothing happened for them: since the staffing rules, a restaurant
+with no waiter takes no orders and one with no chef cooks nothing. That
+is intended. But the only place the game says so is inside the Staff
+panel ("Nobody hired yet — guests will sit and wait forever"). On the
+main screen nothing explains the empty room. The top warning banner
+covers "no clean plates" and "ingredient ran out", not "no waiter", "no
+chef" or "empty menu" (`v2/src/ui/ServiceAlertBanner.ts`).
+
+**Visitors without an account.** Every browser that opens the page gets
+a row, account or not. Live has 30 such rows: one is the admin tool on
+the PC, three are Andreas's browsers, one is the outside player. The
+other 25 never made an account. They include Claude's own checks and
+most likely Andreas's other devices; they cannot be told apart. From
+29 Nov, the day of the Discord post, there were 7 (29 Nov 08:46 and
+13:45, 30 Nov 16:38 and 19:49, 1 Dec 05:29 and 09:29, 2 Dec 07:32).
+None pressed Sign up.
+
+What a returning tester sees: a card that says "Welcome back, Chef —
+log in to start cooking", opened on the **Log in** tab. Nothing on it
+says that old accounts are gone (`v2/src/ui/LoginModal.ts`).
+
+### Disk, 2 Dec 09:57 UTC
+- Data space: **216 MB used of 7,964 MB (3%)**. On 28 Nov: 217 MB.
+- **First real trim**: the nightly job of 30 Nov says "removed 4 old log
+  piece(s)" (staging's database). The database was up again 2 s later
+  and every night since has a backup (25–29 MB, 7 kept, newest 2 Dec).
+- Live's log: 86 MB in 9.5 days, about **9 MB a day**. That is 0.4–0.5 MB
+  for every hour the database is awake. With one visitor connected and
+  nobody playing it wrote about 0.1 MB an hour (a 2-minute sample).
+- At this rate the 8 GB space would last for years even without the
+  trim. **Growth with real players is still not measured**, because
+  nobody played: about 35 minutes of play in total in ten days.
+
+**Correction to the 28 Nov note.** It said live "slept most of the
+week". That was wrong: it had the two log folders swapped. Folder
+`2000003` is live and `2000001` is staging (seen today: only `2000003`
+is written while live is in use, and its log lines match
+`spacetime logs dunnin`). Live is awake about 19 hours a day: any
+browser that opens the page wakes it and it stays awake until the 03:32
+restart. `STATUS.md` now says so.
+
+### Found on the way
+- **30 Nov 10:04 UTC: Docker on the shared box restarted** (the box
+  itself has been up since 11 Oct). Every site was unreachable for about
+  a minute. The game's check restarted the database at 10:05:01, it
+  answered again at 10:05:21, and the mail "🟠 Cozy Bistro: η βάση έπεσε
+  και επανήλθε" is logged as sent at 10:05:23. Nobody was connected.
+  This is the first real proof of the uptime check and its mail. Why
+  Docker restarted was not looked into (it is the box, not this game).
+- Live has **no dishware rows at all** for Andreas's restaurant
+  (`dishware_pool` is empty). That fits the known "plates vanish"
+  problem (the fix is already on the list); not looked into further.
+- The live log still shows "Recipe catalog changes are admin-only"
+  errors from visitors' pages (24 since 29 Nov). Known, harmless, and
+  fixed by the page that goes live with the Christmas event.
+
+## The three options
+
+### A — a banner that says why nothing is happening (recommended)
+**What it is.** When your restaurant is open and it has no chef, no
+waiter, or no dish on the menu, the warning banner at the top of the
+screen says so in one line, with a button that opens the right panel:
+"No waiter on shift: guests can't order. → Staff", "No chef: nothing
+gets cooked. → Staff", "Your menu is empty. → Recipes". It is the same
+banner that already warns about plates, it can be closed, and it stays
+hidden while the tutorial is running.
+
+**What it means for players.** A player who skips the tutorial, or who
+fires or rests their only waiter, is told at once what is missing. Today
+they watch an empty room. This is also the "is this a bug?" reaction
+that `STATUS.md` already expects from testers about the staffing rules.
+
+**Cost and risk.** Small: the page only, mostly one file, with a test of
+the rule and a look on screen. No server change, nothing to migrate. It
+would go live with the next page push (after the Christmas publish).
+Risk: a banner that nags. That is why it gets the same short delay and
+the same close button as the plates warning.
+
+**Can it be undone?** Yes, by removing it. Nothing is stored.
+
+### B — A, plus one line on the login card for returning testers
+**What it is.** Everything in A. And on the login card one extra line:
+"The game restarted from zero in November. Old accounts are gone: tap
+Sign up, your old username is free." For a browser with no saved login
+the card opens on **Sign up** instead of **Log in**.
+
+**What it means for players.** A tester who comes back from Discord
+with their old username in mind is told what to do before they try to
+log in. New players land directly on the right tab.
+
+**Cost and risk.** Also page only and small. The evidence is thinner
+than for A: nobody was seen failing to log in, they simply did not try.
+The line goes stale, so it should come out after a month or two (a
+reminder would go into `STATUS.md`).
+
+**Can it be undone?** Yes.
+
+### C — change nothing now
+**What it is.** No change. Read the inbox and the accounts again in a
+week, and decide when real testers have spoken.
+
+**What it means for players.** The next person who skips the tutorial
+meets the same silent room. No risk of fixing the wrong thing.
+
+**Cost and risk.** No work. The risk is that the first ten minutes
+decide whether a tester stays, and those are exactly where the only
+outside player was lost.
+
+### Recommendation: A
+It answers the one thing that was really seen, it is the smallest
+change, and it also covers the staffing-rules confusion that was
+expected anyway. B's extra line is cheap and can be added on your word,
+but it is a guess. For the command bar and the litter: wait for a
+tester to say something.
+
+## Not a game tweak, but the real gap
+The game cannot fix testers who do not open it. Three days after the
+post nobody has signed up. A natural second call is the Christmas event
+(planned live by 12 Dec, on from 15 Dec): "snow, a winter street, serve
+200 guests and keep the Winter Lodge theme". Say the word and a short
+text is drafted for you to post yourself. Nothing is sent without you.
+
+## To read again
+About a week after the next Discord post: the same three readings
+(`feedback`, `auth_record` without the password column, and
+`df -m /opt/cozy-bistro/data`). The live log folder is
+`/opt/cozy-bistro/data/replicas/2000003`.
