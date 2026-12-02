@@ -91,36 +91,112 @@
       #app canvas {
         touch-action: none;
       }
-      /* The first screen. While the graphics card builds its programs the page
-         cannot draw or animate anything (24-37 s on a first visit before
-         2 Dec 2026, about 11 s since), so this is plain text that says so:
-         a frozen "Loading…" alone looked broken. Step B of
-         docs/decisions/loading-speed.md replaces it with a real loading
-         screen. */
+      /* The first screen (step B of docs/decisions/loading-speed.md). It is
+         here, not in the script, so it shows before the script arrives. The
+         graphics card builds its programs in the background (9-15 s on a
+         first visit); the page stays alive meanwhile, so the bar moves and
+         the login form can be used. src/ui/LoadingCover.ts moves the bar,
+         switches to the slim look (.cb-strip) while a form is on screen and
+         removes the element when the first 3D picture is drawn.
+         Above everything (the "Setting up" screen is 99999, the login form
+         2000): in the slim look it must show over the form. */
       #loading {
         position: fixed;
         inset: 0;
+        z-index: 100000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0 24px;
+        background: #1b1410;
+        text-align: center;
+        transition: opacity 240ms ease;
+      }
+      .cb-load-box {
         display: flex;
         flex-direction: column;
         align-items: center;
-        justify-content: center;
-        gap: 10px;
-        padding: 0 24px;
-        text-align: center;
+        gap: 14px;
+        max-width: 100%;
+      }
+      .cb-load-title {
         font-size: 18px;
+        opacity: 0.85;
+      }
+      .cb-load-note {
+        font-size: 14px;
+        opacity: 0.65;
+      }
+      .cb-load-bar {
+        position: relative;
+        width: min(320px, 78vw);
+        height: 8px;
+        border-radius: 4px;
+        overflow: hidden;
+        background: rgba(255, 245, 220, 0.14);
+      }
+      .cb-load-fill {
+        position: absolute;
+        inset: 0;
+        border-radius: 4px;
+        background: #e8c89a;
+        transform-origin: left center;
+        transform: scaleX(0.04);
+        transition: transform 400ms ease-out;
+      }
+      /* A light band that travels along the bar. Animating `transform` runs
+         off the main thread, so it keeps moving when the page is busy. */
+      .cb-load-shine {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: 30%;
+        background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0));
+        animation: cb-load-slide 1.3s linear infinite;
+        will-change: transform;
+      }
+      @keyframes cb-load-slide {
+        from { transform: translateX(-110%); }
+        to { transform: translateX(440%); }
+      }
+      /* Slim look: a pill at the bottom, over the login form. Clicks and
+         typing go through to the form. */
+      #loading.cb-strip {
+        align-items: flex-end;
+        padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+        background: transparent;
+        pointer-events: none;
+      }
+      #loading.cb-strip .cb-load-box {
+        flex-direction: column-reverse;
+        gap: 8px;
+        padding: 10px 18px 12px;
+        border-radius: 12px;
+        background: rgba(28, 20, 14, 0.9);
+        border: 1px solid rgba(216, 185, 143, 0.4);
+      }
+      #loading.cb-strip .cb-load-title {
+        display: none;
+      }
+      #loading.cb-strip .cb-load-note {
+        font-size: 12px;
         opacity: 0.8;
       }
-      #loading small {
-        font-size: 14px;
-        opacity: 0.8;
+      #loading.cb-strip .cb-load-bar {
+        width: min(260px, 70vw);
+        height: 6px;
       }
     </style>
   </head>
   <body>
     <div id="app"></div>
     <div id="loading">
-      <div>Loading Cozy Bistro 3D…</div>
-      <small>Preparing the graphics. The first time takes a little longer.</small>
+      <div class="cb-load-box">
+        <div class="cb-load-title">Loading Cozy Bistro 3D…</div>
+        <div class="cb-load-bar"><div class="cb-load-fill"></div><div class="cb-load-shine"></div></div>
+        <div class="cb-load-note">Preparing the graphics. The first time takes a little longer.</div>
+      </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -70,6 +70,11 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
   The order columns go through `guest_tick_rules::order_to_write_back`
   (tested). Rejected: re-reading the whole row (a wider change). Still
   open: `reserved_dish_tiers`, `docs/decisions/vanishing-plates.md`.
+- **The 3D picture is held back until the graphics card is ready (2026-12-02):**
+  `scene/ProgramGate.ts` hands the programs over 2 at a time, skips `render` until the
+  visible ones are built, draws the first picture in slices; the page stays alive (rules:
+  `game/graphicsWarmupRules.ts`). Rejected, both measured: one `compileAsync`, all
+  programs at once (seconds of freeze). `docs/decisions/loading-speed.md`, "Step B".
 - **The opening waits for the server's answer, not for a clock (2026-12-02):**
   login form, a new account's plot and the staff reveal go by
   `SpacetimeClient.isReady()`; the old 8/6/6 s stay only as the way out

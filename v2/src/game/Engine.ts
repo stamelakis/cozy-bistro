@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { IsoCamera } from "../scene/IsoCamera";
 import { WorldScene } from "../scene/WorldScene";
+import { ProgramGate } from "../scene/ProgramGate";
+import { LoadingCover } from "../ui/LoadingCover";
 import { Game } from "./Game";
 import { isServerSim } from "./featureFlags";
 import { GuestSpawner } from "./GuestSpawner";
@@ -85,6 +87,7 @@ import {
   setSavedShowFps,
 } from "./GraphicsQuality";
 import { authGateStep, plotStep, staffReadyToReveal, STAFF_REVEAL_FALLBACK_MS } from "./openingRules";
+import { PICTURE_WAIT_LIMIT_MS } from "./graphicsWarmupRules";
 
 /** The tutorial step that opens a new restaurant's doors (it starts closed).
  * A saved step id: do not rename. */
@@ -214,6 +217,14 @@ export class Engine {
   private rosterPanel: PlayerRosterPanel | null = null;
 
   private running = false;
+  /** Step B of docs/decisions/loading-speed.md: the 3D picture is not drawn
+   * while the graphics card is still building a program it needs (that
+   * froze the page for 9-37 s on a first visit). See scene/ProgramGate.ts. */
+  private readonly programGate: ProgramGate;
+  /** The first screen with the bar; gone once the first picture is drawn. */
+  private readonly loadingCover = new LoadingCover();
+  /** The first 3D picture has been drawn. */
+  private pictureDrawn = false;
   private lastResizeCheckAt = 0;
   private hudAccumulator = 0;
   /** Phase 9.39 — latched true once the server's day_elapsed_ms has been
@@ -398,6 +409,7 @@ export class Engine {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setClearColor(0xd8c4a3);
     container.appendChild(this.renderer.domElement);
+    this.programGate = new ProgramGate(this.renderer);
 
     // Anti-freeze — WebGL context-loss recovery. On an overloaded / low-end
     // GPU (e.g. a GTX 1050 Ti asked to render every floor's furniture +
@@ -2648,6 +2660,10 @@ export class Engine {
    * login / show plot-picker). */
   private authVeil: { remove: () => void } | null = null;
   private liftAuthVeil(): void { this.authVeil?.remove(); this.authVeil = null; }
+  /** A form the visitor must use (login, pick a plot) came on screen or
+   * went. While one is up and the graphics are still being prepared, the
+   * loading screen shrinks to a slim bar so the form can be used. */
+  private setFormOnScreen(on: boolean): void { this.loadingCover.setFormOnScreen(on); }
 
   /** No local save on this boot — a genuinely fresh player. Drives the
    * season-reset (a fresh player is already clean, so we skip the self-wipe). */
@@ -2785,6 +2801,16 @@ export class Engine {
       // transforms are actually on screen before we uncover the scene.
       // setTimeout (not rAF) so a backgrounded tab can't strand the veil.
       await new Promise<void>((r) => { window.setTimeout(r, 180); });
+      // Step B: the picture may still be held back while the graphics card
+      // builds programs (first visit; furniture and staff models that just
+      // arrived). Lifting now would uncover an empty or stale picture, so
+      // wait for it. It always comes: ProgramGate draws anyway after
+      // PROGRAM_STALL_MS without progress. The outer limit is only for a
+      // page whose frame loop has stopped altogether.
+      const pictureDeadline = Date.now() + PICTURE_WAIT_LIMIT_MS;
+      while (!this.pictureSettled() && Date.now() < pictureDeadline) {
+        await new Promise<void>((r) => { window.setTimeout(r, 80); });
+      }
     } catch (e) {
       console.warn("[Engine] seamless-reveal hydrate failed:", e);
     } finally {
@@ -2875,6 +2901,7 @@ export class Engine {
             if (waited < 5000) { window.setTimeout(wait, 200); return; }
             console.warn("[Engine] enterGame(didClaim=true): Restaurant row never arrived after 5s — re-showing modal");
             this.liftAuthVeil();
+            this.setFormOnScreen(true);
             new BuildingPickModal(container, this.cloud, () => enterGame(true));
           };
           window.setTimeout(wait, 200);
@@ -2882,6 +2909,7 @@ export class Engine {
         }
         console.warn("[Engine] enterGame called with no Restaurant on cloud — forcing BuildingPickModal (cache may be stale; try Ctrl+Shift+R if this repeats)");
         this.liftAuthVeil();
+        this.setFormOnScreen(true);
         new BuildingPickModal(container, this.cloud, () => enterGame(true));
         return;
       }
@@ -2963,6 +2991,7 @@ export class Engine {
         }
       }
       this.game.setAuthGated(false);
+      this.setFormOnScreen(false);
       // Truly in now — drop the auth veil. revealWhenHydrated (below) raises its
       // own hydration veil in the same tick, so the hand-off is seamless (both
       // are the same dark screen).
@@ -3150,6 +3179,7 @@ export class Engine {
       // is taken do we fall back to the picker so they at least see why.
       const showPicker = (): void => {
         this.liftAuthVeil();
+        this.setFormOnScreen(true);
         if (!pickModal) pickModal = new BuildingPickModal(container, this.cloud, () => doEnter(true));
       };
       // A brand-new player auto-claims a RANDOM open plot and skips the picker
@@ -3226,6 +3256,9 @@ export class Engine {
       didAfterAuth = true;
       try { unsub?.(); } catch { /* ignore */ }
       window.clearTimeout(gateTimer);
+      // The login form is gone: if the graphics are still being prepared,
+      // the loading screen covers the page again until the picture is there.
+      this.setFormOnScreen(false);
       // Season reset FIRST — if a global wipe generation is pending, this
       // player self-wipes + reloads (under the veil) before we ever enter the
       // old restaurant. Only proceed into the game if no reset fired.
@@ -3269,6 +3302,9 @@ export class Engine {
       } else if (step === "show-login" && !formShown) {
         formShown = true;
         this.liftAuthVeil();
+        // The form does NOT wait for the graphics (step B): it shows as soon
+        // as the server has answered and can be typed in while the bar moves.
+        this.setFormOnScreen(true);
         modal.show();
       }
     };
@@ -5501,8 +5537,37 @@ export class Engine {
       this.hudAccumulator = 0;
     }
 
-    this.renderer.render(this.scene.threeScene, this.camera.threeCamera);
+    this.drawWhenProgramsReady();
   };
+
+  /** Draw the 3D picture, unless the graphics card is still building a
+   * program the picture needs: then skip this frame (the page stays
+   * responsive, the loading bar moves) instead of waiting for it, frozen.
+   * The rules and why: game/graphicsWarmupRules.ts, scene/ProgramGate.ts. */
+  private drawWhenProgramsReady(): void {
+    const mayDraw = this.programGate.mayDraw(this.scene.threeScene, this.camera.threeCamera);
+    if (this.loadingCover.isUp()) {
+      const p = this.programGate.progress();
+      this.loadingCover.setProgress(p.ready, p.total);
+    }
+    if (!mayDraw) return;
+    this.renderer.render(this.scene.threeScene, this.camera.threeCamera);
+    if (!this.pictureDrawn) {
+      this.pictureDrawn = true;
+      this.loadingCover.pictureIsDrawn();
+    }
+  }
+
+  /** Is the 3D picture on screen and up to date, i.e. may a screen that
+   * covers it be lifted? In a hidden tab no frame is drawn at all, so there
+   * "nothing is being built" has to do (the check is made here, because the
+   * frame loop that normally makes it is asleep). */
+  private pictureSettled(): boolean {
+    if (document.visibilityState === "hidden") {
+      return this.programGate.mayDraw(this.scene.threeScene, this.camera.threeCamera);
+    }
+    return this.pictureDrawn && !this.programGate.isHolding();
+  }
 }
 
 /** Local helper for the visit-toast text — keeps a stray apostrophe

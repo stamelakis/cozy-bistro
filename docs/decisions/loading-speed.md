@@ -10,7 +10,8 @@ approved the "done when" line at the end of "Recommendation". Two
 steps in STATUS "Next": step A (quick fixes, new players start on
 Medium), then step B (loading screen, graphics built in the
 background). **Step A is built (2 Dec 2026, page only, on local `main`,
-not pushed): see "Step A, built and measured".** Step B is not built.
+not pushed): see "Step A, built and measured".** **Step B is built
+too (same day, same state): see "Step B, built and measured".**
 C is not chosen.
 
 The question was: Faster opening: A, B or C? (the options are at the
@@ -374,6 +375,114 @@ local copy has none), a restaurant with a barman or an errand helper,
 a server that never answers (the fallback clocks are covered by tests
 only), live.
 
+## Step B, built and measured (2 Dec 2026)
+
+Page only (`v2/index.html`, `v2/src/main.ts`, `v2/src/game/Engine.ts`,
+new `v2/src/scene/ProgramGate.ts`, `v2/src/ui/LoadingCover.ts`,
+`v2/src/game/graphicsWarmupRules.ts`). No server change. On local
+`main`, not pushed: it goes live with the next page push (STATUS, the
+live publish).
+
+**What changed**
+
+1. The page no longer waits, frozen, for the graphics card. Right
+   before every picture it asks "is everything on screen ready?"
+   (`ProgramGate.mayDraw`). If not, it skips the 3D picture for that
+   frame; everything else keeps running (loading bar, login form, the
+   connection to the server). The graphics card builds its programs in
+   the background.
+2. The programs are handed over **2 at a time** (1 on a small
+   processor, never more than 3). All at once was tried first and still
+   stopped the page for about 3 s: the browser builds them on the same
+   few workers it needs to draw the page itself.
+3. Three smaller jobs that used to happen inside the first picture are
+   spread over the frames before it: measuring the people models
+   (0.6 s for 11 models), sending textures to the graphics card, and
+   asking each finished program for its inputs.
+4. The first picture itself is drawn in about twenty slices, one kind
+   of object per frame. In one go, the graphics driver stopped the
+   browser's drawing for 0.6–0.8 s, in some runs 3–4 s.
+5. A real loading screen: the title, a bar that follows the programs
+   built and never moves back, and the line "Preparing the graphics.
+   The first time takes a little longer." When the login form (or the
+   "pick a building" screen) is up, the loading screen shrinks to a
+   slim strip at the bottom that lets clicks through. It goes when the
+   first picture is on screen.
+6. The way out: if no program finishes for 30 s of running time (a
+   driver that hangs), the page draws the old way and writes a warning
+   to the console. The rules are small functions with 22 tests
+   (`v2/tests/graphicsWarmupRules.test.mjs`; `npm run test:page`: 66
+   pass).
+
+**Measured** (local copy, real Edge, empty profile, this PC with the
+GTX 1050 Ti, 6 runs of the final build; "step A" = the table above)
+
+| | Step A | Now |
+|---|---|---|
+| First visit, longest stretch without a new frame | 9–15 s (the whole wait) | 0.48–0.70 s |
+| First visit, time the page waited for the graphics card | 9–15 s | 0.02–0.22 s in total |
+| First visit, login form | 9.3–16 s | 1.1–2.4 s |
+| First visit, 3D picture behind the form | 9.1–15.3 s | 8.2–8.7 s |
+| Reload, login form | 1.8–3.8 s | 0.40–0.58 s |
+| Reload, 3D picture | 3–4 s (measured before step A) | 2.25–2.39 s |
+| Logged-in player, reload, restaurant shown | 2.6–3.2 s | 2.5 s (2 reloads) |
+| Logged-in player, graphics memory emptied | 11.0–14.3 s | 6.5 s (1 run) |
+
+Typing into the login form while the bar moved: 6 keys arrived in
+24 ms at PC size and 63 ms at phone size (real key events, pictures
+taken of both).
+
+**The "done when" line.** "No freeze longer than 1 s before the login
+form, which is usable while the bar moves": met in all 6 runs of the
+final build (longest 0.70 s). The margin is not large. What is left is
+one piece of script, building the 3D scene, 0.5–0.7 s here; in an
+earlier series of 5 runs, with the PC busier, it took 1.05 s once.
+Cutting it into pieces means restructuring how the game starts
+(`Engine`'s constructor); not done.
+
+**The four ways in** (`node ways-in.mjs`, 15 checks, all passed on the
+final build): new account in its own restaurant; two reloads and a
+reopen with the graphics memory emptied (same restaurant, same three
+staff at the server's places when the screen lifts, moved 0 in the
+next 3 s, no login form); the old account from a brand-new browser
+gets its own restaurant; phone-size visitor sees the form and a new
+phone-size account gets in; the first screen says what is happening.
+The staff missing after a login from a new browser is unchanged (its
+own item in STATUS; the script reports it as INFO).
+
+**Tried and rejected, both measured**
+
+- three.js's own `compileAsync` once at start (or one `compile` of the
+  whole scene): every program in flight at the same time, about 3 s
+  without a new frame; and the people models and furniture arrive
+  seconds later and froze the page again in the middle of typing.
+- Drawing the first picture in one frame once everything is built:
+  0.6–0.8 s stop in the graphics process (browser trace), in 3 of
+  about 14 runs 3–4 s. With slices: 0 of 11 runs. The long stops were
+  never caught in a trace, so their cause is an inference.
+
+**Not checked:** a real phone; another PC or graphics card; a browser
+that cannot build programs in the background (the gate then changes
+nothing: the page waits as before step B); live. Some of the gaps
+right after the page starts come from the test browser's empty profile
+(trace: the browser's own first-run work), so a normal browser may do
+better; not measured.
+
+**Known and left as it is**
+
+- Big arrivals after the first picture (the restaurant's furniture
+  after a login) are held back until built, then drawn in one frame,
+  not in slices.
+- A change that makes three.js rebuild every lit program (zooming far
+  out switches the shadows; a different number of lamps) is held back
+  like any other, with the old picture standing still meanwhile; not
+  measured.
+- `WorldScene.precompileShaders` (hidden floors, after entering the
+  game) still uses `compileAsync`. With the gate it usually finds
+  everything built.
+- The first big texture costs about 0.34 s of script time when it is
+  sent to the graphics card (three.js converts its colours).
+
 ## Not in any option (small, for later)
 
 - The login background is a 2.8 MB PNG; as a JPG or WebP it would be
@@ -413,6 +522,10 @@ and write to `ops/loadtime/out/`, which is not in git):
   to the script: the same build command with
   `$env:NODE_ENV='development'` and `--mode development`, in a second
   temp folder on a second port (e.g. 5191).
+- `node trace.mjs <label> <address> <seconds> [min ms]`: one load with
+  the browser's own trace on. Lists every piece of work longer than
+  the minimum (300 ms) with its process and thread: for a stop that
+  the profiler only shows as "(program)", such as the graphics process.
 - `node summary.mjs out/<file>.json …`: prints the times.
 - One Edge script at a time (they share one control port).
 - Local copy: start the throwaway server and publish as in
