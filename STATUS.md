@@ -94,21 +94,22 @@ security change). Andreas can delete it in Explorer, or leave it.
    bar; on PC the Recipes dropdown jumps over the top bar half a second
    after opening (may be the test browser's size; check first). Done
    when: both open properly on a local run, phone and PC size.
-6. [you: pick A, B or C] A new restaurant cooks nothing until
-   Auto-shop is on: real, live does the same
-   (`docs/decisions/new-restaurant-autoshop.md`, 2 Dec). No way to
-   buy by hand, the banner is silent. Recommended A (Auto-shop starts
-   ON, page only), "done when" proposed. Not started. Seven smaller
-   things "seen on the way" are listed there, none approved.
+6. [you: approve the "done when" line] New restaurants can cook from
+   the start (**Andreas chose A, doors closed, 2 Dec**): Auto-shop
+   starts ON, the banner says when nobody buys ingredients, a new
+   restaurant stays closed until the tutorial's "first guest" step.
+   Page only. Plan and "done when":
+   `docs/decisions/new-restaurant-autoshop.md`, "Chosen". Not started.
+   Seven things "seen on the way" are listed there, none approved.
 
 **Waiting on Andreas:**
 - **Drinks (B chosen): is the "done when" line right?** It is in
   `docs/decisions/drinks-without-barman.md`, "Chosen: B". Reply "ok"
   or what to change. And: should guests also order side dishes, so
   fries sell (yes/no)?
-- **Auto-shop for new restaurants: A, B or C?** (A recommended: it
-  starts ON.) And: doors closed while the tutorial is still building
-  (yes/no)? `docs/decisions/new-restaurant-autoshop.md`, "Options".
+- **Auto-shop (A, doors closed, chosen): is the "done when" line
+  right?** `docs/decisions/new-restaurant-autoshop.md`, "Chosen".
+  Reply "ok" or what to change.
 - **Try the Christmas event on staging again** (about 10 minutes, PC):
   1. Open https://cozy-bistro.com/staging/cozy-bistro-3d/?env=staging
      and RELOAD it (Ctrl+F5), logged in as `dunnin`. Wait a minute:

@@ -1,7 +1,9 @@
 # A new restaurant cooks nothing until Auto-shop is on (2 Dec 2026)
 
-Status: WAITING on Andreas: A, B or C? (Recommended: A.) And one yes/no:
-doors closed while the tutorial is still building?
+Status: DECIDED, not built. **Andreas chose A on 2 Dec 2026, with the
+doors closed while the tutorial is building** (both as recommended).
+Waiting on him: is the "done when" line under "Chosen: A, doors
+closed" right?
 This was a look, not a fix. No game code was changed, nothing was
 published or pushed. Live and staging were only read (SELECT). The runs
 below were on a throwaway local server on this PC, 2 Dec 2026,
@@ -210,6 +212,50 @@ that cost two guests and half the rating before the menu existed.
 Skip) opens it at the "first guest" step. Small, page only; I would
 check first that closed doors really stop the server's guests. My
 recommendation: yes.
+
+## Chosen: A, doors closed (2 Dec 2026)
+
+Checked in the code after the choice: closed doors do stop the server.
+It lets no new guest in while the restaurant is closed
+(`restaurant_sim.rs`, the spawn step returns when `restaurant_open` is
+false) and reads that switch from the player's save, which the page
+sends as soon as it changes. A restaurant with no save yet counts as
+open, so the page must send "closed" right at sign-up, before any
+chair stands. Page only, as hoped; no server publish.
+
+The plan, all in the page:
+
+1. A new restaurant starts with Auto-shop ON (`Game.ts`), the same as
+   the server. Saved restaurants keep what they have.
+2. The tutorial's Auto-shop step explains the switch instead of waiting
+   for a tap. The "Enable Auto-shop" award needs an errand helper hired
+   as well, so it is not free at sign-up.
+3. The banner gets two lines, as a tested rule in
+   `serviceAlertRules.ts`: "Auto-shop is off" (button: Open Pantry) and
+   "No errand helper on shift" (button: Open Staff), shown when there
+   is a menu and a chef but nobody will buy the ingredients.
+4. The false texts go: "restock manually" in the sidebar and "every
+   restock is a manual chore" in the tutorial.
+5. A new restaurant starts CLOSED. The tutorial opens it at the "first
+   guest" step; pressing Skip opens it at once. Restaurants that
+   already exist are not touched.
+
+**Proposed "done when":** `npm run test:page` has tests for the two
+new banner lines (Auto-shop off, no helper, both fine, tutorial still
+running) that fail without the change. On a throwaway local server:
+(1) a fresh account that follows the tutorial gets no guest before the
+"first guest" step, its first guest is served and pays before the chef
+says "THERE! A customer!", and the tutorial ends with nobody lost; (2) a
+fresh account that presses Skip, builds, hires a chef, a waiter and a
+helper and sets a menu serves a guest without ever opening the Pantry;
+(3) with Auto-shop switched off by hand the banner says so and its
+button opens the Pantry; with the helper fired it says that instead.
+Checked on screen at PC and phone size. Live needs your separate OK
+(it rides with the next page push, Next #2).
+
+Not in this item: the seven things under "Seen on the way" (the
+"served" count for walk-outs is a server change and gets its own
+item).
 
 ## Seen on the way (not fixed, not part of the choice)
 
