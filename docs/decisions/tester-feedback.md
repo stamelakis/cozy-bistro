@@ -1,7 +1,7 @@
 # Tester feedback, first reading (2 Dec 2026)
 
-Status: WAITING for Andreas. Question in `STATUS.md`: "Feedback tweaks:
-A, B or C?". Everything below was read on 2 Dec 2026, 09:55–10:05 UTC,
+Status: DECIDED. **Andreas chose A on 2 Dec 2026** (the banner only).
+Building it is in `STATUS.md` under "Next". Everything below was read on 2 Dec 2026, 09:55–10:05 UTC,
 with SELECT and by reading logs. Nothing was changed, published or sent.
 
 ## Short version

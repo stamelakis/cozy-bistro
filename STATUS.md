@@ -93,10 +93,18 @@ security change). Andreas can delete it in Explorer, or just leave it.
    off until 15 Dec. Target: by 12 Dec. Then a look on 15 Dec that it
    switched on by itself, and on 7 Jan that it ended. Done when: the
    "Done when" line in the decision page.
-3. [you: answer "Feedback tweaks: A, B or C?"] Then build the chosen
-   tweak (page only; `docs/decisions/tester-feedback.md`). It goes live
-   with the next page push, so after #2. No change is proposed for the
-   command bar or the manual litter: no tester has said anything yet.
+3. [auto] Build the "why is nothing happening" banner (Andreas chose A
+   on 2 Dec; `docs/decisions/tester-feedback.md`). Page only, no server
+   change: `v2/src/ui/ServiceAlertBanner.ts` also warns "no waiter",
+   "no chef" and "empty menu", each with a button to the right panel;
+   hidden while the tutorial runs; same delay and close button as the
+   plates warning. Commit on local `main`, do NOT push: it goes live
+   with the page push of #2. Done when: the rule that picks the line is
+   a pure function with a test (the page has no test runner yet; a
+   small node script is enough), `npm run build` passes, and on a local
+   run each of the three lines is seen, its button opens the right
+   panel, and no banner shows during the tutorial or in a staffed
+   restaurant with a menu.
 4. [auto] (after #2) Fix "plates vanish after use" (Andreas chose A
    and approved this line, 29 Nov; `docs/decisions/vanishing-plates.md`).
    The plate note survives the guest tick's write-back, as a rule with
@@ -130,14 +138,6 @@ security change). Andreas can delete it in Explorer, or just leave it.
      street, Winter Lodge still yours.
   Report: "όλα οκ", or the step number that looked wrong (a screenshot
   helps). After that comes the question "live now?".
-- **Feedback tweaks: A, B or C?** (`docs/decisions/tester-feedback.md`,
-  read 2 Dec.) No tester feedback and no tester account exists. The one
-  outside player (23 Nov) skipped the tutorial, hired nobody, saw no
-  guest in 10 minutes and left; the main screen never says why.
-  **A** (recommended): the top warning banner also says "no waiter /
-  no chef / empty menu", with a button to the right panel. **B**: A,
-  plus a line on the login card "old accounts are gone, tap Sign up".
-  **C**: change nothing, read again in a week.
 - Did the mail "🟠 Cozy Bistro: η βάση έπεσε και επανήλθε" arrive on
   30 Nov, about 12:05 Athens? (yes/no; the box logged it as sent.)
 - Want a short second Discord call tied to the Christmas event? Say so
