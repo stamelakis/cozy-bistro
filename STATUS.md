@@ -71,7 +71,10 @@ security change). Andreas can delete it in Explorer, or leave it.
    "Done when" line in the decision page. This push also takes the
    "why is nothing happening" banner live (built 2 Dec, `c43df82`,
    on local `main` only): after it, look at the live page once with a
-   restaurant that has no waiter.
+   restaurant that has no waiter. It also takes the new-restaurant
+   changes live (Auto-shop ON, doors closed, the chef back after any
+   reload: `2aabbed`, `0c0d7f9`): sign up one fresh account on live
+   after it and see the chef and the CLOSED door.
 3. [auto] (after #2) Fix "plates vanish after use" (Andreas chose A
    and approved this line, 29 Nov; `docs/decisions/vanishing-plates.md`).
    The plate note survives the guest tick's write-back, as a rule with
@@ -94,15 +97,6 @@ security change). Andreas can delete it in Explorer, or leave it.
    bar; on PC the Recipes dropdown jumps over the top bar half a second
    after opening (may be the test browser's size; check first). Done
    when: both open properly on a local run, phone and PC size.
-6. [auto] New restaurants, last piece: the chef comes back after ANY
-   reload of an unfinished tutorial (Andreas: yes, 2 Dec); today only
-   while the doors are closed. Page only, local `main`. Done when: a
-   page test for the "chef comes back" rule; on a local server an
-   unfinished account with open doors gets the chef back at its step
-   after a reload, a finished or skipped one does not. The rest is
-   BUILT and checked (`2aabbed`, not pushed):
-   `docs/decisions/new-restaurant-autoshop.md`, "Built and checked".
-   All of it goes live with the page push in #2.
 
 **Waiting on Andreas:**
 - **Drinks (B chosen): is the "done when" line right?** It is in
@@ -151,7 +145,9 @@ security change). Andreas can delete it in Explorer, or leave it.
   course makes every guest wait 2 minutes and leave unpaid (found
   2 Dec, local run; Next #4). Side dishes never sell either.
 - A new restaurant cooks nothing until Auto-shop is switched on: fixed
-  on local `main` (Next #6), still so on LIVE until the next page push.
+  on local `main` (`2aabbed`, `0c0d7f9`), still so on LIVE until the
+  page push in Next #2. Until then a player who reloads after the
+  "first guest" step also loses the chef for good (restaurant 4097).
 - Plates vanish after use (found 29 Nov, NOT fixed, every guest; fix
   chosen, Next #3): a used plate never comes back dirty. Staging ran
   down to 0 plates; guests still eat and pay. LIVE on 2 Dec:
@@ -195,6 +191,7 @@ security change). Andreas can delete it in Explorer, or leave it.
   in-game flows there are verified by Andreas, not me.
 
 ## History
+- 2026-12-02: The chef comes back after any reload of an unfinished tutorial (Next #6, last piece; Andreas said yes the same day). Before, only while the doors were still closed, so a reload after the "first guest" step lost him for good and kept the warning banner silent. The choice on entering the restaurant (guide, chef or nothing) is now a small rule, `v2/src/game/tutorialEntryRules.ts`, with 5 new tests (33 pass), type check clean. Local in-memory server, three fresh accounts, PC size: unfinished with doors opened by hand = the chef back at step 3 of 50 after the reload, doors still open; skipped = no chef; finished = no chef. Not checked: phone size, a full play-through (the chef was moved to step 49 by script), a reload during a step that waits for a floor click, live. Page only, not pushed. Record and two pictures: `docs/decisions/new-restaurant-autoshop.md`, second question. 0c0d7f9
 - 2026-12-02: New restaurants can cook from the start (Next #6, option A with doors closed), built in the page only. A new restaurant starts with Auto-shop ON and the doors CLOSED; the tutorial's "first guest" step opens them, Skip before it too; the Auto-shop step explains the switch with a Next button; the banner has two new lines ("Auto-shop is off", "No errand helper on shift") as a rule with 9 new tests (28 pass, 5 failed before the change); the award "Set It and Forget It" needs a helper; the false texts are gone. Also: the page sends its own door switch (it sent "open" at sign-up), and the chef comes back after a reload while the doors are still closed. Local server, three fresh accounts: tutorial followed = no guest in 94 server readings before the door step, first guest paid 89 s after the door opened, 8 served and 0 lost at the end; Skip = door open in the same second, a dish sold with the Pantry never opened; banner lines and both buttons seen at PC and phone size. Not checked: the whole tutorial at phone size, live. One clause of the "done when" line is not met as written (the chef's line comes before the payment) and waits on Andreas. Record and pictures: `docs/decisions/new-restaurant-autoshop.md`, "Built and checked". 2aabbed
 - 2026-12-02: Looked into "a new restaurant cooks nothing until Auto-shop is on" (Next #6, no game code changed). Three fresh accounts on a throwaway local server: tutorial followed (Auto-shop is step 42 of 50; every guest before it walks out, rating ends at 1.2), tutorial skipped with chef, waiter and helper (guests leave after 2 minutes, banner silent, "First Plate" awarded anyway), and buying by hand (does not exist: the Pantry only sells). Live read-only: the one outside restaurant (4097) has Auto-shop off and an empty pantry. Options A/B/C in `docs/decisions/new-restaurant-autoshop.md`, A recommended.
 - 2026-12-02: Drinks at tier 1: Andreas chose B (the chef makes drinks until there is a bar), not the recommended A. Plan and a proposed "done when" line written into `docs/decisions/drinks-without-barman.md` ("Chosen: B"); nothing built. He also started the Auto-shop look (Next #6) from its card.

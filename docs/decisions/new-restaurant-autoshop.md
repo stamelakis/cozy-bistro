@@ -271,7 +271,8 @@ Pictures: `autoshop-shots/fix-1…` to `fix-9…`.
 - If a new player reloads the page before the "first guest" step, the
   chef comes back at the step they were on. Without this the doors would
   have stayed closed with no chef and a silent banner. (The chef did not
-  resume after a reload before either; see the question below.)
+  resume after a reload before either; since `0c0d7f9` he comes back
+  after any reload, see the second question below.)
 
 **Tests:** `npm run test:page`: 28 pass. Nine are new for the two banner
 lines; five of them failed before the rule was changed.
@@ -345,12 +346,42 @@ restaurant 4097 may be in that state). Yes = the chef resumes at the
 step they left, whenever the tutorial is unfinished; a small page-only
 change with its own local check. Recommended: yes.
 
-**Answer, 2 Dec 2026: yes.** Not built yet; it is Next #6 in STATUS.md.
-Where: `v2/src/game/Engine.ts`, in `enterGame`, the branch
-`else if (!this.game.tutorialDone && !this.game.restaurantOpen)` brings
-the chef back only while the doors are closed; `maybeStartTutorial()`
-already resumes at the saved step. A cheap way to check it: on a fresh
-account open the doors by hand before the chef does, then reload.
+**Answer, 2 Dec 2026: yes. BUILT and checked the same day** (commit
+`0c0d7f9` on local `main`, page only, not pushed; goes live with the
+page push in Next #2).
+
+What changed: on entering the restaurant the page now asks one small
+rule (`v2/src/game/tutorialEntryRules.ts`) what to show: the first-visit
+guide, the chef, or nothing. The doors are no longer part of the answer.
+
+Tests: `npm run test:page` 33 pass (5 new for this rule, one of them
+"the doors never change the answer"); `tsc --noEmit` exit 0.
+
+On a throwaway local server (in memory, three fresh accounts, PC size,
+times UTC):
+
+| Account | What was done | After a reload |
+|---|---|---|
+| `resume2`, unfinished | Guide closed, chef to step 3 of 50, doors opened by hand at 14:20:31 (server: `restaurant_open` true) | 14:21:01: the chef is back at step 3 of 50, doors still open. `autoshop-shots/resume-1…jpg` |
+| `resume2`, skipped | Skip pressed at 14:21:23 | 14:21:39: no chef, doors open. `autoshop-shots/resume-2…jpg` |
+| `resume3`, finished | Chef's last Next at 14:22:43 (console: "[Tutorial] completed"), doors closed | 14:22:57: no chef |
+
+Not checked: phone size; a real play-through to the end (for `resume3`
+the chef was moved to step 49 by script, then his own Next button was
+clicked twice); a reload in the middle of a step that waits for the
+player (a marker on the floor); live and staging.
+
+Test notes for the next local run:
+- The door button asks "Open the restaurant?" in a browser dialog. The
+  test browser declines it by itself, so the button seems dead: answer
+  it from the script (`window.confirm = () => true` for that click).
+- `localStorage.clear()` on the game page does not give a clean start:
+  the page writes its save again as it unloads, and the next account
+  inherits the old restaurant's local save (tutorial "done", old
+  numbers). Clear it from a non-game address of the same site
+  (`/cozy-bistro-3d/package.json`), then open the game.
+- The server ran with `--tmpfs /stdb:uid=1000,gid=1000` (nothing on
+  disk, gone when the container stops).
 
 ## Seen on the way (not fixed, not part of the choice)
 
