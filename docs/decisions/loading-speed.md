@@ -5,8 +5,14 @@ No game code was changed, nothing was published or pushed, and nothing
 was written to the live or staging database (the pages were only opened
 as a visitor who is not logged in).
 
-**The question for Andreas: Faster opening: A, B or C?** (the options
-are at the end; recommended: **B**, done in two steps with A first.)
+**Chosen by Andreas on 2 Dec 2026: B, with A first.** The same reply
+approved the "done when" line at the end of "Recommendation". Two
+steps in STATUS "Next": step A (quick fixes, new players start on
+Medium), then step B (loading screen, graphics built in the
+background). Nothing is built yet. C is not chosen.
+
+The question was: Faster opening: A, B or C? (the options are at the
+end; recommended: **B**, done in two steps with A first.)
 
 ## The short answer
 
@@ -276,7 +282,7 @@ is still too slow; A already gives most of what C would.
 If Andreas wants A **without** the Medium change, say so: the waits go
 but the first visit stays at about half a minute until B is built.
 
-Proposed "done when" for the next item (to approve with the letter):
+"Done when" (approved by Andreas with his choice, 2 Dec 2026):
 on the local copy in Edge with an empty profile, the same scripts show
 (A) scene ready within 13 s on a first visit, login form within 5 s on
 a reload, restaurant within 4 s after "Create account"; (B) no freeze

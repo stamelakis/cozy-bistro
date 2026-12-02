@@ -88,19 +88,24 @@ security change). Andreas can delete it in Explorer, or leave it.
    bar; on PC the Recipes dropdown jumps over the top bar half a second
    after opening (may be the test browser's size; check first). Done
    when: both open properly on a local run, phone and PC size.
-6. [you: pick A, B or C] Make the game open faster. Measured 2 Dec: a
-   first visit freezes 24–37 s on "Loading…". Numbers, options and the
-   proposed "done when" line: `docs/decisions/loading-speed.md`
-   (measuring scripts: `ops/loadtime/`). Not started.
+6. [auto] Faster opening, step A (**Andreas chose "B, with A first"
+   on 2 Dec** and approved the line; `docs/decisions/loading-speed.md`;
+   a first visit freezes 24–37 s today): new players start on Medium
+   quality, the three fixed waits become "wait for the server's
+   answer", honest text on the first screen. Page only. Done when: on
+   the local copy in Edge with an empty profile, the `ops/loadtime/`
+   scripts show the scene ready within 13 s on a first visit, the
+   login form within 5 s on a reload, the restaurant within 4 s after
+   "Create account"; a new account, an old account, a logged-out
+   visitor and a phone-size window all still get in, staff not seen
+   walking in from the door. Live with the page push in Next #2.
+7. [auto] (after #6) Faster opening, step B: the graphics programs are
+   built in the background behind a real loading screen, login form
+   usable meanwhile. Done when: no freeze longer than 1 s before the
+   login form, which is usable while the bar moves; the same four ways
+   in still work. Live needs a page push with his OK.
 
 **Waiting on Andreas:**
-- **Faster opening: A, B or C?** (`docs/decisions/loading-speed.md`)
-  A = quick fixes: new players start on Medium quality instead of
-  High, and the three fixed waits go (first visit about 11 s instead
-  of 24–37 s). B = A plus a real loading screen while the graphics are
-  prepared, login form usable meanwhile (recommended, A first). C = B
-  plus lighter lamp lighting (changes the night look). The same reply
-  approves the "done when" line in that page.
 - **Drinks (B chosen): is the "done when" line right?** It is in
   `docs/decisions/drinks-without-barman.md`, "Chosen: B". Reply "ok"
   or what to change. And: should guests also order side dishes, so
@@ -160,8 +165,6 @@ security change). Andreas can delete it in Explorer, or leave it.
   local `main` only, live with Next #2.
 - Leftover guests ate free: fixed on STAGING (`6b10c28`), still on
   LIVE until the next live publish. Rare there (needs an empty menu).
-- A first visit sits frozen on "Loading…" for 24–37 s on this PC
-  (measured 2 Dec, live and staging; Next #6). A reload takes 3–4 s.
 - Visitors' pages try to fill the catalogs ("admin-only" console
   errors): fixed in `5b8b15e` (staging), on live with the event's page.
 - Event switch froze Andreas's screen 10–20 s on staging (29 Nov
@@ -194,6 +197,7 @@ security change). Andreas can delete it in Explorer, or leave it.
   in-game flows there are verified by Andreas, not me.
 
 ## History
+- 2026-12-02: Faster opening: Andreas chose "B, with A first" and approved the "done when" line. Now two approved steps, Next #6 (A) and #7 (B); recorded at the top of `docs/decisions/loading-speed.md`. Nothing built yet.
 - 2026-12-02: Measured why the game opens slowly (Next #6 prep, no game code changed, nothing published or pushed). Real Edge on this PC (GTX 1050 Ti) against live, staging and a throwaway local server: a first visit sits frozen on "Loading…" for 24–37 s while the graphics card builds about 20 programs (the start quality High puts 65 lamp lights into each), and the page's code adds fixed waits of 8, 6 and 6 s; the downloads (19.5 MB) and the database (0.4 s) are not the cause. A reload shows the scene in 3–4 s; first visit on Medium 11.6 s, on Low 3.5 s. Not known: which case Andreas hit, other PCs, his own staging restaurant. Options A/B/C with B recommended (A first): `docs/decisions/loading-speed.md`; scripts to measure again: `ops/loadtime/`. 2a7a57a
 - 2026-12-02: The chef comes back after any reload of an unfinished tutorial (Next #6, last piece; Andreas said yes the same day). Before, only while the doors were still closed, so a reload after the "first guest" step lost him for good and kept the warning banner silent. The choice on entering the restaurant (guide, chef or nothing) is now a small rule, `v2/src/game/tutorialEntryRules.ts`, with 5 new tests (33 pass), type check clean. Local in-memory server, three fresh accounts, PC size: unfinished with doors opened by hand = the chef back at step 3 of 50 after the reload, doors still open; skipped = no chef; finished = no chef. Not checked: phone size, a full play-through (the chef was moved to step 49 by script), a reload during a step that waits for a floor click, live. Page only, not pushed. Record and two pictures: `docs/decisions/new-restaurant-autoshop.md`, second question. 0c0d7f9
 - 2026-12-02: New restaurants can cook from the start (Next #6, option A with doors closed), built in the page only. A new restaurant starts with Auto-shop ON and the doors CLOSED; the tutorial's "first guest" step opens them, Skip before it too; the Auto-shop step explains the switch with a Next button; the banner has two new lines ("Auto-shop is off", "No errand helper on shift") as a rule with 9 new tests (28 pass, 5 failed before the change); the award "Set It and Forget It" needs a helper; the false texts are gone. Also: the page sends its own door switch (it sent "open" at sign-up), and the chef comes back after a reload while the doors are still closed. Local server, three fresh accounts: tutorial followed = no guest in 94 server readings before the door step, first guest paid 89 s after the door opened, 8 served and 0 lost at the end; Skip = door open in the same second, a dish sold with the Pantry never opened; banner lines and both buttons seen at PC and phone size. Not checked: the whole tutorial at phone size, live. One clause of the "done when" line is not met as written (the chef's line comes before the payment) and waits on Andreas. Record and pictures: `docs/decisions/new-restaurant-autoshop.md`, "Built and checked". 2aabbed
