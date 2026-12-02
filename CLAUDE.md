@@ -145,6 +145,9 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
   older one after an update. Local test containers, volumes and the 3.5 GB
   official `clockworklabs/spacetime` image are removed when a test ends.
 - `v2/dist` (build output, gitignored): overwritten by every build.
+- `ops/loadtime/out/`, `edge-profile-*` (gitignored): results of the
+  load-time scripts (real Edge; the browser pane mistimes while hidden).
+  Safe to delete; the scripts remove their Edge profiles themselves.
 - `v2/spacetime/target` (~1.2 GB) and `v2/spacetime/rules-tests/target`
   (~25 MB): Rust build caches, gitignored, safe to delete (the next build
   takes a few minutes longer).

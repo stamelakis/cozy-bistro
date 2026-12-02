@@ -14,9 +14,7 @@ results: `ops/backend/README.md`. Testers were told on 29 Nov. **By
 (`docs/decisions/tester-feedback.md`). `cozybistro.gr` does not exist;
 the only live address is cozy-bistro.com.
 
-**In progress / unfinished:** nothing. The install is finished: the box
-leftovers (old scripts, old key, .bak copies, including two in
-`/opt/edu-admin`) were deleted on 29 Nov with Andreas's yes.
+**In progress / unfinished:** nothing.
 
 Leftover from the OneDrive move: the old folder
 `C:\Users\andre\OneDrive\Documents\Restaurant Game` is EMPTY but can't
@@ -24,20 +22,16 @@ be deleted by Claude (a Codex "deny delete" rule; changing it is a
 security change). Andreas can delete it in Explorer, or leave it.
 
 **Disk growth:**
-- 22 Nov: 13 MB of 7.8 GB (fresh). 23 Nov 16:15 UTC: 170 MB. 28 Nov:
-  217 MB (3%).
-- **2 Dec 09:57 UTC: 216 MB (3%).** The nightly job of 30 Nov removed
+- 28 Nov: 217 MB of 7.8 GB. **2 Dec 09:57 UTC: 216 MB (3%).** The nightly job of 30 Nov removed
   old log pieces for the first time ("removed 4 old log piece(s)",
   staging); database up 2 s later, a backup every night (25–29 MB).
 - Live's log: 86 MB in 9.5 days, about 9 MB a day (0.4–0.5 MB per hour
   awake). Growth with real players is still NOT measured: nobody played
   (about 35 minutes of play in ten days).
 - **Which folder is which:** `/opt/cozy-bistro/data/replicas/2000003` is
-  LIVE, `2000001` is STAGING (seen 2 Dec: only 2000003 is written while
-  live is in use; its `module_logs` match `spacetime logs dunnin`). The
-  28 Nov note had them swapped, so "live slept most of the week" was
-  wrong: live is awake about 19 h a day. Any browser that opens the page
-  wakes it, and it stays awake until the 03:32 UTC restart.
+  LIVE, `2000001` is STAGING (checked 2 Dec; the 28 Nov note had them
+  swapped). Live is awake about 19 h a day: any browser that opens the
+  page wakes it, and it stays awake until the 03:32 UTC restart.
 - Next reading (a week after the next Discord post): `df -m
   /opt/cozy-bistro/data`, `du -sm /opt/cozy-bistro/data/replicas/*/clog`.
 
@@ -94,12 +88,10 @@ security change). Andreas can delete it in Explorer, or leave it.
    bar; on PC the Recipes dropdown jumps over the top bar half a second
    after opening (may be the test browser's size; check first). Done
    when: both open properly on a local run, phone and PC size.
-6. [you: pick A, B or C] Make the game open faster. Measured 2 Dec
-   (`docs/decisions/loading-speed.md`): a first visit freezes 24–37 s
-   on "Loading…" while the graphics card builds its programs (65 lamp
-   lights in the start quality High), plus fixed waits of 8, 6 and 6 s
-   in the page's code. Options, the proposed "done when" line and the
-   measuring scripts (`ops/loadtime/`) are in that page. Not started.
+6. [you: pick A, B or C] Make the game open faster. Measured 2 Dec: a
+   first visit freezes 24–37 s on "Loading…". Numbers, options and the
+   proposed "done when" line: `docs/decisions/loading-speed.md`
+   (measuring scripts: `ops/loadtime/`). Not started.
 
 **Waiting on Andreas:**
 - **Faster opening: A, B or C?** (`docs/decisions/loading-speed.md`)
@@ -168,17 +160,16 @@ security change). Andreas can delete it in Explorer, or leave it.
   local `main` only, live with Next #2.
 - Leftover guests ate free: fixed on STAGING (`6b10c28`), still on
   LIVE until the next live publish. Rare there (needs an empty menu).
-- Staging's catalogs (recipes, ingredients, furniture) were ALL empty
-  until 29 Nov; fix `5b8b15e` filled them at 15:44:20 UTC when
-  `dunnin` reloaded the staging page, and staff cook since. LIVE has
-  them. The fix also stops visitors' pages from
-  trying to fill them ("admin-only" console errors); on live that
-  arrives with the event's page.
+- A first visit sits frozen on "Loading…" for 24–37 s on this PC
+  (measured 2 Dec, live and staging; Next #6). A reload takes 3–4 s.
+- Visitors' pages try to fill the catalogs ("admin-only" console
+  errors): fixed in `5b8b15e` (staging), on live with the event's page.
 - Event switch froze Andreas's screen 10–20 s on staging (29 Nov
   14:24 UTC). Not reproduced: 6 ms and no stall on a local server with
   a restaurant; the staging log shows nothing heavy then, only a new
   game day 7 s later. With the new winter look the switch takes 70 ms
-  locally. Open until he tries it again on staging.
+  locally. Open until he tries it again on staging. Likely the same
+  cause as the slow opening (new graphics programs; not tested).
 - Winter look, known limits: the player's own roof (seen only when
   zoomed far out) has no snow; the roofline lights sit at the top of
   the ground floor, also on taller restaurants (not looked at there).
@@ -191,8 +182,6 @@ security change). Andreas can delete it in Explorer, or leave it.
 - A skipped nightly run sends no mail. After the lock fix that only happens
   when two runs really overlap, but nothing warns if backups stop for
   another reason. Idea: a "newest backup is older than 36 h" alert.
-- The compensation grant for the two bug-eaten restaurants is moot: everyone
-  starts from zero.
 - Tester-facing: litter no longer pays passively and unstaffed restaurants
   earn/spend nothing — intentional, but expect "is this a bug?" feedback.
   The banner (`c43df82`) now says why, once it is live (with Next #2).
@@ -205,6 +194,7 @@ security change). Andreas can delete it in Explorer, or leave it.
   in-game flows there are verified by Andreas, not me.
 
 ## History
+- 2026-12-02: Measured why the game opens slowly (Next #6 prep, no game code changed, nothing published or pushed). Real Edge on this PC (GTX 1050 Ti) against live, staging and a throwaway local server: a first visit sits frozen on "Loading…" for 24–37 s while the graphics card builds about 20 programs (the start quality High puts 65 lamp lights into each), and the page's code adds fixed waits of 8, 6 and 6 s; the downloads (19.5 MB) and the database (0.4 s) are not the cause. A reload shows the scene in 3–4 s; first visit on Medium 11.6 s, on Low 3.5 s. Not known: which case Andreas hit, other PCs, his own staging restaurant. Options A/B/C with B recommended (A first): `docs/decisions/loading-speed.md`; scripts to measure again: `ops/loadtime/`. 2a7a57a
 - 2026-12-02: The chef comes back after any reload of an unfinished tutorial (Next #6, last piece; Andreas said yes the same day). Before, only while the doors were still closed, so a reload after the "first guest" step lost him for good and kept the warning banner silent. The choice on entering the restaurant (guide, chef or nothing) is now a small rule, `v2/src/game/tutorialEntryRules.ts`, with 5 new tests (33 pass), type check clean. Local in-memory server, three fresh accounts, PC size: unfinished with doors opened by hand = the chef back at step 3 of 50 after the reload, doors still open; skipped = no chef; finished = no chef. Not checked: phone size, a full play-through (the chef was moved to step 49 by script), a reload during a step that waits for a floor click, live. Page only, not pushed. Record and two pictures: `docs/decisions/new-restaurant-autoshop.md`, second question. 0c0d7f9
 - 2026-12-02: New restaurants can cook from the start (Next #6, option A with doors closed), built in the page only. A new restaurant starts with Auto-shop ON and the doors CLOSED; the tutorial's "first guest" step opens them, Skip before it too; the Auto-shop step explains the switch with a Next button; the banner has two new lines ("Auto-shop is off", "No errand helper on shift") as a rule with 9 new tests (28 pass, 5 failed before the change); the award "Set It and Forget It" needs a helper; the false texts are gone. Also: the page sends its own door switch (it sent "open" at sign-up), and the chef comes back after a reload while the doors are still closed. Local server, three fresh accounts: tutorial followed = no guest in 94 server readings before the door step, first guest paid 89 s after the door opened, 8 served and 0 lost at the end; Skip = door open in the same second, a dish sold with the Pantry never opened; banner lines and both buttons seen at PC and phone size. Not checked: the whole tutorial at phone size, live. One clause of the "done when" line is not met as written (the chef's line comes before the payment) and waits on Andreas. Record and pictures: `docs/decisions/new-restaurant-autoshop.md`, "Built and checked". 2aabbed
 - 2026-12-02: Looked into "a new restaurant cooks nothing until Auto-shop is on" (Next #6, no game code changed). Three fresh accounts on a throwaway local server: tutorial followed (Auto-shop is step 42 of 50; every guest before it walks out, rating ends at 1.2), tutorial skipped with chef, waiter and helper (guests leave after 2 minutes, banner silent, "First Plate" awarded anyway), and buying by hand (does not exist: the Pantry only sells). Live read-only: the one outside restaurant (4097) has Auto-shop off and an empty pantry. Options A/B/C in `docs/decisions/new-restaurant-autoshop.md`, A recommended.
