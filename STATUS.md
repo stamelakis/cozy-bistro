@@ -22,8 +22,8 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
 
 **Disk growth:**
 - 28 Nov: 217 MB of 7.8 GB. **2 Dec 09:57 UTC: 216 MB (3%).** The nightly job of 30 Nov removed
-  old log pieces for the first time ("removed 4 old log piece(s)",
-  staging); database up 2 s later, a backup every night (25–29 MB).
+  old log pieces for the first time (staging); database up 2 s later,
+  a backup every night (25–29 MB).
 - Live's log: 86 MB in 9.5 days, about 9 MB a day (0.4–0.5 MB per hour
   awake). Growth with real players is still NOT measured: nobody played
   (about 35 minutes of play in ten days).
@@ -64,7 +64,9 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
    restaurant that has no waiter. It also takes the new-restaurant
    changes live (Auto-shop ON, doors closed, the chef back after any
    reload: `2aabbed`, `0c0d7f9`): sign up one fresh account on live
-   after it and see the chef and the CLOSED door.
+   after it and see the chef and the CLOSED door. And the faster
+   opening, step A (`6a34e4f`): time one first visit on live after it
+   (`node ops/loadtime/visitor.mjs`).
 3. [auto] (after #2) Fix "plates vanish after use" (Andreas chose A
    and approved this line, 29 Nov; `docs/decisions/vanishing-plates.md`).
    The plate note survives the guest tick's write-back, as a rule with
@@ -87,24 +89,23 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
    bar; on PC the Recipes dropdown jumps over the top bar half a second
    after opening (may be the test browser's size; check first). Done
    when: both open properly on a local run, phone and PC size.
-6. [auto] Faster opening, step A (**Andreas chose "B, with A first"
-   on 2 Dec** and approved the line; `docs/decisions/loading-speed.md`;
-   a first visit freezes 24–37 s today): new players start on Medium
-   quality, the three fixed waits become "wait for the server's
-   answer", honest text on the first screen. Page only. Done when: on
-   the local copy in Edge with an empty profile, the `ops/loadtime/`
-   scripts show the scene ready within 13 s on a first visit, the
-   login form within 5 s on a reload, the restaurant within 4 s after
-   "Create account"; a new account, an old account, a logged-out
-   visitor and a phone-size window all still get in, staff not seen
-   walking in from the door. Live with the page push in Next #2.
-7. [auto] (after #6) Faster opening, step B: the graphics programs are
-   built in the background behind a real loading screen, login form
-   usable meanwhile. Done when: no freeze longer than 1 s before the
-   login form, which is usable while the bar moves; the same four ways
-   in still work. Live needs a page push with his OK.
+6. [auto] Faster opening, step B (step A is built, `6a34e4f`): the
+   graphics programs are built in the background behind a real loading
+   screen, login form usable meanwhile. Done when: no freeze longer
+   than 1 s before the login form, which is usable while the bar
+   moves; the four ways in still work (`node ways-in.mjs`, see
+   `docs/decisions/loading-speed.md`). Live needs a page push with
+   his OK.
+7. [you: approve] Staff missing after a login from another browser or
+   PC (found 2 Dec, older than step A): the restaurant opens, but no
+   staff figure stands in it and the server has no staff any more.
+   Page only. Done when: a rule with a test; `node ways-in.mjs` shows
+   the staff in place and still on the server after such a login; a
+   new account and a reload still pass.
 
 **Waiting on Andreas:**
+- **Staff missing after a login from another PC (Next #7): fix it
+  with that "done when" line?** (yes/no)
 - **Drinks (B chosen): is the "done when" line right?** It is in
   `docs/decisions/drinks-without-barman.md`, "Chosen: B". Reply "ok"
   or what to change. And: should guests also order side dishes, so
@@ -147,6 +148,11 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
   shows a real error screen; ask him to retry and screenshot it.
 
 **Known problems:**
+- A login from another browser or PC opens the restaurant WITHOUT its
+  staff (no figures, none on the server; local copy, old page too; a
+  reload should bring them back, not checked). Next #7; record in
+  `docs/decisions/loading-speed.md`, "The four ways in".
+- A first visit still freezes 9–15 s (was 24–37 s) until step B, Next #6.
 - No drink is sold before tier 3, and a menu with a drink but no main
   course makes every guest wait 2 minutes and leave unpaid (found
   2 Dec, local run; Next #4). Side dishes never sell either.
@@ -166,12 +172,10 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
   LIVE until the next live publish. Rare there (needs an empty menu).
 - Visitors' pages try to fill the catalogs ("admin-only" console
   errors): fixed in `5b8b15e` (staging), on live with the event's page.
-- Event switch froze Andreas's screen 10–20 s on staging (29 Nov
-  14:24 UTC). Not reproduced: 6 ms and no stall on a local server with
-  a restaurant; the staging log shows nothing heavy then, only a new
-  game day 7 s later. With the new winter look the switch takes 70 ms
-  locally. Open until he tries it again on staging. Likely the same
-  cause as the slow opening (new graphics programs; not tested).
+- Event switch froze Andreas's screen 10–20 s on staging (29 Nov).
+  Not reproduced locally (6 ms; 70 ms with the winter look). Open
+  until he tries it again. Likely the same cause as the slow opening
+  (new graphics programs; not tested).
 - Winter look, known limits: the player's own roof (seen only when
   zoomed far out) has no snow; the roofline lights sit at the top of
   the ground floor, also on taller restaurants (not looked at there).
@@ -186,14 +190,14 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
   another reason. Idea: a "newest backup is older than 36 h" alert.
 - Tester-facing: litter no longer pays passively and unstaffed restaurants
   earn/spend nothing — intentional, but expect "is this a bug?" feedback.
-  The banner (`c43df82`) now says why, once it is live (with Next #2).
-  It was checked on a local run only; the bar cases and the old plates
-  and ingredient lines with their new buttons were checked by tests,
-  not on screen.
+  The banner (`c43df82`) says why once it is live (Next #2). Checked on
+  a local run only; the bar cases and the old plates and ingredient
+  lines with their new buttons by tests, not on screen.
 - Minor, by design: greet/stir/bus badges hide while visiting; critic sweep
   averages ~1/hour so it's rarely seen live (admin 🧪 EVENT TESTS can force it).
 
 ## History
+- 2026-12-02: Faster opening, step A built (Next #6; page only, not pushed). New players start on Medium (a saved choice is kept); the login form, a new account's plot and the staff reveal wait for the server's first answer instead of 8, 6 and 6 s (the old clocks stay as the way out; rules in `v2/src/game/openingRules.ts`, 12 new tests, 45 pass, type check clean); the season-reset check lost a wait of up to 1.8 s (not in the plan, same kind); the first screen says the graphics are being prepared. Local copy, real Edge, empty profile: first visit, scene ready 9.1–15.3 s over 9 runs (before 24–37 s), login form on a reload 1.8–3.8 s (before 8.4–8.8), restaurant 0.3–1.1 s after "Create account" (before 15 s), logged-in reload 2.6–3.2 s (before 13–16 s), and a logged-in player no longer sees the login form flash by. New script `ops/loadtime/ways-in.mjs`, 15 checks pass: new account, two reloads and a reopen with the graphics memory emptied (every staff member at the server's place when the screen lifts, moved 0 in the next 3 s), old account from a new browser, phone size, first screen. NOT met as written: "within 13 s" held in 7 of 9 first visits (13.9 and 15.3 s in the other two, the PC was busy with other programs). Found on the way: staff missing after a login from another browser, on the old page too (Next #7). Not checked: a real phone, another PC, a slow line, a server that never answers (tests only), live. Record: `docs/decisions/loading-speed.md`, "Step A, built and measured". 6a34e4f
 - 2026-12-02: Faster opening: Andreas chose "B, with A first" and approved the "done when" line. Now two approved steps, Next #6 (A) and #7 (B); recorded at the top of `docs/decisions/loading-speed.md`. Nothing built yet.
 - 2026-12-02: Measured why the game opens slowly (Next #6 prep, no game code changed, nothing published or pushed). Real Edge on this PC (GTX 1050 Ti) against live, staging and a throwaway local server: a first visit sits frozen on "Loading…" for 24–37 s while the graphics card builds about 20 programs (the start quality High puts 65 lamp lights into each), and the page's code adds fixed waits of 8, 6 and 6 s; the downloads (19.5 MB) and the database (0.4 s) are not the cause. A reload shows the scene in 3–4 s; first visit on Medium 11.6 s, on Low 3.5 s. Not known: which case Andreas hit, other PCs, his own staging restaurant. Options A/B/C with B recommended (A first): `docs/decisions/loading-speed.md`; scripts to measure again: `ops/loadtime/`. 2a7a57a
 - 2026-12-02: The chef comes back after any reload of an unfinished tutorial (Next #6, last piece; Andreas said yes the same day). Before, only while the doors were still closed, so a reload after the "first guest" step lost him for good and kept the warning banner silent. The choice on entering the restaurant (guide, chef or nothing) is now a small rule, `v2/src/game/tutorialEntryRules.ts`, with 5 new tests (33 pass), type check clean. Local in-memory server, three fresh accounts, PC size: unfinished with doors opened by hand = the chef back at step 3 of 50 after the reload, doors still open; skipped = no chef; finished = no chef. Not checked: phone size, a full play-through (the chef was moved to step 49 by script), a reload during a step that waits for a floor click, live. Page only, not pushed. Record and two pictures: `docs/decisions/new-restaurant-autoshop.md`, second question. 0c0d7f9
