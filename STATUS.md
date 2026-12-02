@@ -16,10 +16,9 @@ the only live address is cozy-bistro.com.
 
 **In progress / unfinished:** nothing.
 
-Leftover from the OneDrive move: the old folder
-`C:\Users\andre\OneDrive\Documents\Restaurant Game` is EMPTY but can't
-be deleted by Claude (a Codex "deny delete" rule; changing it is a
-security change). Andreas can delete it in Explorer, or leave it.
+Leftover: the old folder
+`C:\Users\andre\OneDrive\Documents\Restaurant Game` is EMPTY; Claude
+can't delete it (a "deny delete" rule). Andreas can, in Explorer.
 
 **Disk growth:**
 - 28 Nov: 217 MB of 7.8 GB. **2 Dec 09:57 UTC: 216 MB (3%).** The nightly job of 30 Nov removed
@@ -193,8 +192,6 @@ security change). Andreas can delete it in Explorer, or leave it.
   not on screen.
 - Minor, by design: greet/stir/bus badges hide while visiting; critic sweep
   averages ~1/hour so it's rarely seen live (admin 🧪 EVENT TESTS can force it).
-- The browser-pane verification trick can't log in on the live site, so
-  in-game flows there are verified by Andreas, not me.
 
 ## History
 - 2026-12-02: Faster opening: Andreas chose "B, with A first" and approved the "done when" line. Now two approved steps, Next #6 (A) and #7 (B); recorded at the top of `docs/decisions/loading-speed.md`. Nothing built yet.
