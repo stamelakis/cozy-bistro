@@ -323,7 +323,11 @@ customer!". The chef says that line when the first guest walks in,
 which is one second after the door opens; that guest paid 89 seconds
 later. Nobody was lost. Question for Andreas, A or B:
 
-- **A. Leave it (recommended).** The chef cheers when the guest walks
+**Answer, 2 Dec 2026: Andreas chose A (leave it).** The chef keeps
+cheering when the first guest walks in; no code change. For this item
+the line reads: the first guest is served and pays, nobody lost.
+
+- **A. Leave it (recommended). CHOSEN.** The chef cheers when the guest walks
   in, as now, and the tour goes on while the crew serves. What the line
   was there to protect holds: no guest before the door step, the first
   guests are served and pay, nobody lost.
