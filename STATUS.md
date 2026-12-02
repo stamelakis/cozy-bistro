@@ -65,8 +65,9 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
    changes live (Auto-shop ON, doors closed, the chef back after any
    reload: `2aabbed`, `0c0d7f9`): sign up one fresh account on live
    after it and see the chef and the CLOSED door. And the faster
-   opening, step A (`6a34e4f`): time one first visit on live after it
-   (`node ops/loadtime/visitor.mjs`).
+   opening, steps A and B (`6a34e4f`, `5f35015`): time one first visit
+   on live after it (`node ops/loadtime/visitor.mjs`) and type in the
+   login form while the bar moves.
 3. [auto] (after #2) Fix "plates vanish after use" (Andreas chose A
    and approved this line, 29 Nov; `docs/decisions/vanishing-plates.md`).
    The plate note survives the guest tick's write-back, as a rule with
@@ -89,14 +90,7 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
    bar; on PC the Recipes dropdown jumps over the top bar half a second
    after opening (may be the test browser's size; check first). Done
    when: both open properly on a local run, phone and PC size.
-6. [auto] Faster opening, step B (step A is built, `6a34e4f`): the
-   graphics programs are built in the background behind a real loading
-   screen, login form usable meanwhile. Done when: no freeze longer
-   than 1 s before the login form, which is usable while the bar
-   moves; the four ways in still work (`node ways-in.mjs`, see
-   `docs/decisions/loading-speed.md`). Live needs a page push with
-   his OK.
-7. [auto] Staff missing after a login from another browser or PC
+6. [auto] Staff missing after a login from another browser or PC
    (**approved by Andreas on 2 Dec**; older than step A;
    `docs/decisions/loading-speed.md`, "The four ways in"): the restaurant opens, but no
    staff figure stands in it and the server has no staff any more.
@@ -149,9 +143,11 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
 **Known problems:**
 - A login from another browser or PC opens the restaurant WITHOUT its
   staff (no figures, none on the server; local copy, old page too; a
-  reload should bring them back, not checked). Next #7; record in
+  reload should bring them back, not checked). Next #6; record in
   `docs/decisions/loading-speed.md`, "The four ways in".
-- A first visit still freezes 9–15 s (was 24–37 s) until step B, Next #6.
+- A first visit froze 24–37 s: fixed on local `main` (steps A and B,
+  longest stop now 0.5–0.7 s on this PC), still so on LIVE until the
+  page push in Next #2. Not checked on a phone or another PC.
 - No drink is sold before tier 3, and a menu with a drink but no main
   course makes every guest wait 2 minutes and leave unpaid (found
   2 Dec, local run; Next #4). Side dishes never sell either.
@@ -196,6 +192,7 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
   averages ~1/hour so it's rarely seen live (admin 🧪 EVENT TESTS can force it).
 
 ## History
+- 2026-12-02: Faster opening, step B built (was Next #6; page only, not pushed). The page no longer waits, frozen, for the graphics card: before each picture it checks that everything on screen is ready and otherwise skips the 3D picture for that frame (`v2/src/scene/ProgramGate.ts`); the programs are handed over 2 at a time, the people-model measuring and texture sending are spread over frames, the first picture is drawn in about twenty slices. A real loading screen with a bar; with the login form up it shrinks to a strip at the bottom (`v2/src/ui/LoadingCover.ts`). Rules in `v2/src/game/graphicsWarmupRules.ts`, 22 new tests, 66 pass, type check clean. Local copy, real Edge, empty profile, 6 runs: longest stretch without a new frame on a first visit 0.48–0.70 s (step A: 9–15 s), login form at 1.1–2.4 s, the 3D picture behind it at 8.2–8.7 s; reload: form 0.4–0.6 s, picture 2.3–2.4 s. Typing in the form while the bar moves works at PC and phone size (pictures taken). `node ways-in.mjs`: 15 checks pass. The "1 s" line is met in 6 of 6 runs, with a small margin: building the scene is one piece of script of 0.5–0.7 s, once 1.05 s on a busier PC. Rejected after measuring: all programs at once (3 s stop), the first picture in one frame (0.6–0.8 s, sometimes 3–4 s). Not checked: a real phone, another PC or graphics card, a browser without background building, live. New script `ops/loadtime/trace.mjs`. Record: `docs/decisions/loading-speed.md`, "Step B, built and measured". 5f35015
 - 2026-12-02: Andreas approved the fix for "staff missing after a login from another browser or PC" with its "done when" line (Next #7, now `[auto]`). Nothing built yet.
 - 2026-12-02: Faster opening, step A built (Next #6; page only, not pushed). New players start on Medium (a saved choice is kept); the login form, a new account's plot and the staff reveal wait for the server's first answer instead of 8, 6 and 6 s (the old clocks stay as the way out; rules in `v2/src/game/openingRules.ts`, 12 new tests, 45 pass, type check clean); the season-reset check lost a wait of up to 1.8 s (not in the plan, same kind); the first screen says the graphics are being prepared. Local copy, real Edge, empty profile: first visit, scene ready 9.1–15.3 s over 9 runs (before 24–37 s), login form on a reload 1.8–3.8 s (before 8.4–8.8), restaurant 0.3–1.1 s after "Create account" (before 15 s), logged-in reload 2.6–3.2 s (before 13–16 s), and a logged-in player no longer sees the login form flash by. New script `ops/loadtime/ways-in.mjs`, 15 checks pass: new account, two reloads and a reopen with the graphics memory emptied (every staff member at the server's place when the screen lifts, moved 0 in the next 3 s), old account from a new browser, phone size, first screen. NOT met as written: "within 13 s" held in 7 of 9 first visits (13.9 and 15.3 s in the other two, the PC was busy with other programs). Found on the way: staff missing after a login from another browser, on the old page too (Next #7). Not checked: a real phone, another PC, a slow line, a server that never answers (tests only), live. Record: `docs/decisions/loading-speed.md`, "Step A, built and measured". 6a34e4f
 - 2026-12-02: Faster opening: Andreas chose "B, with A first" and approved the "done when" line. Now two approved steps, Next #6 (A) and #7 (B); recorded at the top of `docs/decisions/loading-speed.md`. Nothing built yet.
