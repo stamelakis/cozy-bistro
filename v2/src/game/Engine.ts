@@ -33,6 +33,7 @@ import { DayEndModal } from "../ui/DayEndModal";
 import { LedgerModal } from "../ui/LedgerModal";
 import { AnalyticsModal } from "../ui/AnalyticsModal";
 import { HelpModal } from "../ui/HelpModal";
+import { tutorialOnEntry } from "./tutorialEntryRules";
 import { showEventBanner } from "../ui/uiHints";
 import { StatsModal } from "../ui/StatsModal";
 import { AchievementsModal } from "../ui/AchievementsModal";
@@ -3079,19 +3080,23 @@ export class Engine {
       // Engine constructor) so it can't flash for a moment behind
       // the login modal on a cold load. Only first-time players
       // see it; the modal sets a localStorage flag on dismiss.
-      if (!HelpModal.hasBeenSeen()) {
+      const onEntry = tutorialOnEntry({
+        guideSeen: HelpModal.hasBeenSeen(),
+        tutorialDone: this.game.tutorialDone,
+        restaurantOpen: this.game.restaurantOpen,
+      });
+      if (onEntry === "guide") {
         // Small delay so the welcome lands AFTER the auth-modal
         // dismiss animation (which has its own ~600 ms tail) — that
         // way they don't visually stack.
         window.setTimeout(() => {
           if (!HelpModal.hasBeenSeen()) this.helpModal.show();
         }, 800);
-      } else if (!this.game.tutorialDone && !this.game.restaurantOpen) {
-        // The page was reloaded mid-tutorial while the doors were still
-        // closed for it. The guide above will not show again, so nothing
-        // else would bring the chef back — and he is the one who opens the
-        // doors. Resume him where he stopped. (An unfinished tutorial with
-        // the doors OPEN is left alone, as before.)
+      } else if (onEntry === "chef") {
+        // The page was reloaded mid-tutorial. The guide above will not show
+        // again, so nothing else would bring the chef back. Resume him at
+        // the step he stopped at, doors open or closed (the rule and why:
+        // tutorialEntryRules.ts).
         window.setTimeout(() => this.maybeStartTutorial(), 800);
       }
     };
