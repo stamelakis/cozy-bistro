@@ -249,7 +249,8 @@ export class StockStatusWidget {
     } else {
       this.autoShop.style.opacity = "1";
       this.autoShop.style.color = "#ffd47a";
-      this.autoShop.textContent = "🛒 Auto-shop OFF — restock manually";
+      // There is no way to buy ingredients by hand: OFF means nobody buys.
+      this.autoShop.textContent = "🛒 Auto-shop OFF — nobody buys ingredients";
     }
 
     // === Dishware badge — Phase I (H.82) STABLE denominator ===

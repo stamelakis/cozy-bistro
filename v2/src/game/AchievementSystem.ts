@@ -387,7 +387,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   // Actual ingredient purchases only — NOT "any expense", which fired the
   // instant the player first spent on furniture or a hire (and mislabelled it
   // as buying ingredients). Now it means what it says, and lines up with the
-  // tutorial: hire an errand helper + turn on Auto-shop → first trip → this.
+  // tutorial: hire an errand helper (Auto-shop starts on) → first trip → this.
   { id: "first-shopping",  name: "Stocking Up",        category: "intro",
     description: "Restock ingredients for the first time.",
     predicate: (g) => g.playerCounters.ingredientsPurchased >= 1 },
@@ -533,8 +533,10 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
 
   // ─── PANTRY (5) ─── ingredient logistics.
   { id: "pantry-auto-shop", name: "Set It and Forget It", category: "pantry",
-    description: "Enable Auto-shop.",
-    predicate: (g) => g.autoShopEnabled === true },
+    description: "Have an errand helper on the team with Auto-shop on.",
+    // Auto-shop starts ON for a new restaurant, so the switch alone would hand
+    // this out at sign-up. The helper is the half the player has to do.
+    predicate: (g) => g.autoShopEnabled === true && g.staff.getStaffCount("errand") >= 1 },
   // Threshold is 8 despite the id: the target STARTS at 5
   // (DEFAULT_STOCK_TARGET, which is also the no-fridge ceiling), so "raise it
   // to 5" was handed out at boot for a value the player never chose. 8 needs a

@@ -10,6 +10,8 @@ import {
  *   • no waiter / no chef on shift, or an empty menu → the room stays empty
  *     and nothing explains why (the staffing gates; a player who skipped the
  *     tutorial watched an empty room for ten minutes and left)
+ *   • Auto-shop off, or no errand helper on shift → nobody buys ingredients,
+ *     so a kitchen with a chef and a menu still cooks nothing
  *   • 0 clean plates (and you own plates)   → food orders can't be served
  *   • 0 clean glasses (and you own glasses) → drinks can't be served
  *   • an ingredient is fully out with NOTHING inbound (auto-shop off or
@@ -156,7 +158,7 @@ export class ServiceAlertBanner {
   /** Read the facts off the game and let the rule pick the lines. */
   private computeAlerts(): ServiceAlert[] {
     const g = this.game;
-    const active = (role: "waiter" | "chef" | "barman"): number =>
+    const active = (role: "waiter" | "chef" | "barman" | "errand"): number =>
       g.staff.getMembers(role).filter((m) => !m.isDeactivated).length;
     const seats = this.env.getSeatCounts();
     const menu = g.cooking.getMenuCounts();
@@ -169,6 +171,8 @@ export class ServiceAlertBanner {
       activeWaiters: active("waiter"),
       activeChefs: active("chef"),
       activeBarmen: active("barman"),
+      activeErrands: active("errand"),
+      autoShopOn: g.autoShopEnabled,
       tableSeats: seats.table,
       barSeats: seats.bar,
       menuFood: menu.food,

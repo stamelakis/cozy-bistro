@@ -15,12 +15,19 @@
  *     by an active barman.
  * A line is shown only when that rule really blocks something, so a bar-only
  * room run by a barman is not told to hire a waiter.
+ *
+ * The two shopping lines mirror the server's third gate: ingredients are
+ * bought only when Auto-shop is on AND an errand helper is on shift. There is
+ * no way to buy ingredients by hand, so without both the kitchen cooks nothing
+ * and every guest walks out after two minutes
+ * (docs/decisions/new-restaurant-autoshop.md).
  */
 
 export type FixTarget = "pantry" | "staff" | "recipes";
 
 export type ServiceAlertId =
   | "no-waiter" | "no-chef" | "empty-menu"
+  | "autoshop-off" | "no-errand"
   | "no-plates" | "no-glasses" | "no-ingredients";
 
 export interface ServiceAlert {
@@ -48,6 +55,9 @@ export interface ServiceFacts {
   activeWaiters: number;
   activeChefs: number;
   activeBarmen: number;
+  activeErrands: number;
+  /** The Pantry's Auto-shop switch. */
+  autoShopOn: boolean;
   /** Seats a guest can use (a chair at a table / a stool at the bar). */
   tableSeats: number;
   barSeats: number;
@@ -118,6 +128,32 @@ export function pickServiceAlerts(f: ServiceFacts): ServiceAlert[] {
         target: "recipes",
         button: "Open Recipes",
       });
+    }
+
+    // Shopping. Only once somebody could actually prepare something from the
+    // menu (a chef with food on it, or a barman with drinks): before that the
+    // lines above name the bigger problem.
+    const canPrepare = (f.activeChefs > 0 && f.menuFood > 0) || (barmanOn && f.menuDrinks > 0);
+    if (canPrepare) {
+      if (!f.autoShopOn) {
+        out.push({
+          id: "autoshop-off",
+          text: "Auto-shop is off — nobody buys ingredients, so nothing can be cooked.",
+          hint: "Open the Pantry and switch Auto-shop on (under the ingredient list).",
+          target: "pantry",
+          button: "Open Pantry",
+        });
+      }
+      if (f.activeErrands === 0) {
+        out.push({
+          id: "no-errand",
+          text: "No errand helper on shift — nobody buys ingredients, so nothing can be cooked.",
+          hint: "Open Staff and hire an errand helper (or rehire a benched one).",
+          target: "staff",
+          button: "Open Staff",
+          staffRole: "errand",
+        });
+      }
     }
   }
 

@@ -5495,7 +5495,10 @@ export class SpacetimeClient {
         this.game.economy.getMoney(),
         this.game.reputation.getAverageRating(),
         this.game.getLuxuryTier(),
-        spawnerStats?.open ?? true,
+        // The game's own flag, not the spawner's copy: the spawner does not
+        // exist yet at sign-up, and "?? true" there told the server a brand-
+        // new (closed) restaurant was open, so guests walked in mid-tutorial.
+        this.game.restaurantOpen,
         spawnerStats?.freeSeats ?? 0,
       );
       // Phase J — also write the ACCOUNT-keyed canonical save (stable across

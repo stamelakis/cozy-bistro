@@ -13,6 +13,8 @@ const ok = {
   activeWaiters: 1,
   activeChefs: 1,
   activeBarmen: 0,
+  activeErrands: 1,
+  autoShopOn: true,
   tableSeats: 4,
   barSeats: 0,
   menuFood: 3,
@@ -115,6 +117,62 @@ test("food and drinks with a barman but no chef: the line says food", () => {
 
 test("empty menu with a barman but no chef: only the menu line (drinks alone would be fine)", () => {
   assert.deepEqual(ids({ activeChefs: 0, activeBarmen: 1, menuFood: 0, menuDrinks: 0 }), ["empty-menu"]);
+});
+
+// ── nobody buys ingredients (Auto-shop off / no errand helper) ────────────
+// The server buys ingredients only when Auto-shop is on AND an errand helper
+// is on shift; there is no way to buy by hand. Without both, a kitchen with a
+// chef and a menu cooks nothing and guests walk out after two minutes.
+
+test("Auto-shop off: one line, button opens the Pantry", () => {
+  assert.deepEqual(ids({ autoShopOn: false }), ["autoshop-off"]);
+  const a = one({ autoShopOn: false }, "autoshop-off");
+  assert.equal(a.target, "pantry");
+  assert.equal(a.button, "Open Pantry");
+  assert.equal(a.text, "Auto-shop is off — nobody buys ingredients, so nothing can be cooked.");
+});
+
+test("no errand helper on shift: one line, button opens Staff on the errand helper", () => {
+  assert.deepEqual(ids({ activeErrands: 0 }), ["no-errand"]);
+  const a = one({ activeErrands: 0 }, "no-errand");
+  assert.equal(a.target, "staff");
+  assert.equal(a.button, "Open Staff");
+  assert.equal(a.staffRole, "errand");
+  assert.equal(a.text, "No errand helper on shift — nobody buys ingredients, so nothing can be cooked.");
+});
+
+test("Auto-shop on and a helper on shift: neither line", () => {
+  assert.deepEqual(ids({ autoShopOn: true, activeErrands: 1 }), []);
+});
+
+test("Auto-shop off AND no helper: both lines, the switch first", () => {
+  assert.deepEqual(ids({ autoShopOn: false, activeErrands: 0 }), ["autoshop-off", "no-errand"]);
+});
+
+test("neither line while the tutorial is still running", () => {
+  assert.deepEqual(ids({ tutorialRunning: true, autoShopOn: false, activeErrands: 0 }), []);
+});
+
+test("neither line while something bigger is missing: no chef, or an empty menu", () => {
+  assert.deepEqual(ids({ autoShopOn: false, activeErrands: 0, activeChefs: 0 }), ["no-chef"]);
+  assert.deepEqual(ids({ autoShopOn: false, activeErrands: 0, menuFood: 0 }), ["empty-menu"]);
+});
+
+test("neither line behind closed doors", () => {
+  assert.deepEqual(ids({ restaurantOpen: false, autoShopOn: false, activeErrands: 0 }), []);
+});
+
+test("a drinks menu with a barman needs ingredients too", () => {
+  const bar = { activeChefs: 0, activeBarmen: 1, menuFood: 0, menuDrinks: 2 };
+  assert.deepEqual(ids({ ...bar, autoShopOn: false }), ["autoshop-off"]);
+  assert.deepEqual(ids({ ...bar, activeErrands: 0 }), ["no-errand"]);
+});
+
+test("the shopping lines come after the staffing lines and before the shortages", () => {
+  assert.deepEqual(
+    ids({ activeWaiters: 0, autoShopOn: false, cleanPlates: 0 }),
+    ["no-waiter", "autoshop-off", "no-plates"],
+  );
 });
 
 // ── the lines that were there before ──────────────────────────────────────

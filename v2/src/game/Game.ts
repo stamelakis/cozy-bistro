@@ -174,12 +174,15 @@ export class Game {
 
   /** Auto-shop accumulator (seconds since last attempt). */
   private autoShopClock = 0;
-  /** Set false to disable auto-shop (player will have to manage stock manually).
-   * Starts OFF for a NEW restaurant: the tutorial's whole pantry beat is "flip
-   * on Auto-shop", and the "Enable Auto-shop" award is meaningless if it's
-   * already on. Existing saves keep whatever they had — see hydrate, which
-   * treats a missing flag as on so nobody's auto-shop silently switches off. */
-  autoShopEnabled = false;
+  /** The Pantry's Auto-shop switch. Starts ON for a NEW restaurant, the same
+   * as the server's default (restaurants.rs). OFF is not a play style: there
+   * is no way to buy ingredients by hand, so with it off the kitchen cooks
+   * nothing and every guest walks out. It started OFF from 17 Jul to 2 Dec
+   * 2026 so the tutorial could teach the switch — and a new restaurant could
+   * not cook until tutorial step 42 (docs/decisions/new-restaurant-autoshop.md).
+   * Do not turn the default off again. Saves keep whatever they had; hydrate
+   * treats a missing flag as on. */
+  autoShopEnabled = true;
   /** Engine wires this to push the Auto-shop toggle to the SERVER
    * (restaurant.auto_shop_enabled) — the server's JIT restock + errand
    * dispatch are gated on it, so the toggle must not be client-only. */
@@ -194,8 +197,16 @@ export class Game {
   /** Whether the restaurant is OPEN for business. When CLOSED, rent + staff
    * wages are PAUSED (and no guests spawn). Persisted in the save blob +
    * mirrored to player_save.restaurant_open so the server's offline rent /
-   * salary ticks pause too. The Engine syncs this to the spawner each frame. */
-  restaurantOpen = true;
+   * salary ticks pause too. The Engine syncs this to the spawner each frame.
+   *
+   * A NEW restaurant starts CLOSED: guests used to walk in the moment four
+   * chairs stood, while the tutorial was still on "place a stove" and nobody
+   * was hired, and left angry. The tutorial opens the doors at its
+   * "first-guest" step, and pressing Skip opens them at once
+   * (Engine.setRestaurantOpen). The server counts a restaurant with no save
+   * as open, so the page publishes this value right at sign-up. Saves keep
+   * what they had; hydrate treats a missing flag as open. */
+  restaurantOpen = false;
   /** Per-ingredient target stock level the auto-shop refills toward.
    * Player adjustable via PantryModal +/- buttons. */
   private stockTarget: number = DEFAULT_STOCK_TARGET;
@@ -643,14 +654,13 @@ export class Game {
     if (typeof save.autoShopEnabled === "boolean") {
       this.autoShopEnabled = save.autoShopEnabled;
     } else {
-      // Save predates the flag. It defaulted ON back then, and the field now
-      // defaults OFF for new restaurants — so without this an old save would
-      // silently lose auto-shop and quietly starve its own pantry.
+      // Save predates the flag. It defaulted ON back then; never let an old
+      // save lose auto-shop and quietly starve its own pantry.
       this.autoShopEnabled = true;
     }
-    if (typeof save.restaurantOpen === "boolean") {
-      this.restaurantOpen = save.restaurantOpen;
-    }
+    // A save without the flag is an existing restaurant from before the
+    // switch existed: open. Only a restaurant with NO save starts closed.
+    this.restaurantOpen = typeof save.restaurantOpen === "boolean" ? save.restaurantOpen : true;
   }
 
   /** Public for H.30 — SpacetimeClient.applyPendingDayAdvancement

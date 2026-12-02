@@ -84,6 +84,10 @@ import {
   setSavedShowFps,
 } from "./GraphicsQuality";
 
+/** The tutorial step that opens a new restaurant's doors (it starts closed).
+ * A saved step id: do not rename. */
+const TUTORIAL_OPEN_DOORS_STEP = "first-guest";
+
 /** Top-level engine. Owns the renderer, scene, camera, and the main loop. */
 export class Engine {
   private readonly container: HTMLElement;
@@ -704,25 +708,7 @@ export class Engine {
     this.hud = new Hud(this.sidebar.body, this.game, {
       getCount: () => this.spawner?.getGuestsInsideCount() ?? 0,
       isOpen: () => this.game.restaurantOpen,
-      setOpen: (open: boolean) => {
-        if (this.game.restaurantOpen === open) return;
-        this.game.restaurantOpen = open;
-        if (!this.spawner) return;
-        this.spawner.restaurantOpen = open;
-        // Phase 6.3 — push the new open/closed flag to the cloud
-        // immediately. Otherwise player_save.restaurant_open stays at
-        // the previous value until the next autosave (day rollover /
-        // beforeunload), so:
-        //   - server's offline spawn gate (try_server_spawn_guest's
-        //     `if !restaurant_open` check) keeps spawning into a
-        //     closed restaurant — or stops spawning into a freshly
-        //     opened one — for potentially several minutes
-        //   - visitors reading the cloud see a stale "open" badge
-        // cloudSaveNow re-publishes the whole player_save row + the
-        // save blob, which carries free_seats too, keeping the
-        // attraction layer's two gates in lockstep with the toggle.
-        this.cloud.cloudSaveNow();
-      },
+      setOpen: (open: boolean) => this.setRestaurantOpen(open),
     }, {
       isPaused: () => this.isPaused(),
       setPaused: (p) => this.setPaused(p),
@@ -1114,12 +1100,21 @@ export class Engine {
         y: rect.top + (-v.y * 0.5 + 0.5) * rect.height,
       };
     };
-    this.tutorial.setScript(this.buildTutorialScript());
+    const tutorialScript = this.buildTutorialScript();
+    this.tutorial.setScript(tutorialScript);
     this.tutorial.onStepChanged = (id) => {
       this.game.tutorialStepId = id;
       this.saver?.saveNow();
     };
     this.tutorial.onFinish = (completed) => {
+      // A new restaurant is CLOSED until the "first-guest" step opens it. A
+      // player who presses Skip before that step has no chef left to do it,
+      // so open up now. Skipped at or after that step with the doors closed
+      // = the player closed them by hand: leave them.
+      if (!completed && !this.game.restaurantOpen) {
+        const stepOf = (id: string | null): number => tutorialScript.findIndex((s) => s.id === id);
+        if (stepOf(this.game.tutorialStepId) < stepOf(TUTORIAL_OPEN_DOORS_STEP)) this.setRestaurantOpen(true);
+      }
       this.game.tutorialDone = true;
       this.game.tutorialStepId = null;
       this.saver?.saveNow();
@@ -3091,6 +3086,13 @@ export class Engine {
         window.setTimeout(() => {
           if (!HelpModal.hasBeenSeen()) this.helpModal.show();
         }, 800);
+      } else if (!this.game.tutorialDone && !this.game.restaurantOpen) {
+        // The page was reloaded mid-tutorial while the doors were still
+        // closed for it. The guide above will not show again, so nothing
+        // else would bring the chef back — and he is the one who opens the
+        // doors. Resume him where he stopped. (An unfinished tutorial with
+        // the doors OPEN is left alone, as before.)
+        window.setTimeout(() => this.maybeStartTutorial(), 800);
       }
     };
     const afterAuth = (): void => {
@@ -3360,6 +3362,27 @@ export class Engine {
     if (this.game.tutorialDone || this.tutorial.active) return;
     if (this.game.isAuthGated()) return; // login still owns the screen
     this.tutorial.start(this.game.tutorialStepId);
+  }
+
+  /** The one way to open or close the doors (the sidebar's OPEN/CLOSED
+   * button, and the tutorial for a new restaurant, which starts closed).
+   *
+   * Pushes the flag to the cloud at once. Otherwise
+   * player_save.restaurant_open stays at the previous value until the next
+   * autosave (day rollover / beforeunload), so:
+   *   - the server's spawn gate (try_server_spawn_guest's
+   *     `if !restaurant_open` check) keeps spawning into a closed
+   *     restaurant — or stops spawning into a freshly opened one — for
+   *     potentially several minutes
+   *   - visitors reading the cloud see a stale "open" badge
+   * cloudSaveNow re-publishes the whole player_save row + the save blob,
+   * which carries free_seats too, keeping the attraction layer's two gates
+   * in lockstep with the toggle. */
+  private setRestaurantOpen(open: boolean): void {
+    if (this.game.restaurantOpen === open) return;
+    this.game.restaurantOpen = open;
+    if (this.spawner) this.spawner.restaurantOpen = open;
+    this.cloud.cloudSaveNow();
   }
 
   // ── Random "Rush hour!" surge (retention: reward being at the controls) ──
@@ -3846,7 +3869,7 @@ export class Engine {
     return [
       // ── INTRO ────────────────────────────────────────────────
       { id: "intro-welcome", say: "NEW BOSS! Okay. Okay okay okay. Deep breath.\n\nTHIS PLACE IS YOURS." },
-      { id: "intro-empty", say: "Four walls. One door. And the most beautiful emptiness I have ever seen.\n\nNo tables. No kitchen. Nobody. It's PERFECT. We get to build all of it." },
+      { id: "intro-empty", say: "Four walls. One door — CLOSED until we're ready for guests. And the most beautiful emptiness I have ever seen.\n\nNo tables. No kitchen. Nobody. It's PERFECT. We get to build all of it." },
       { id: "intro-money", say: "And there's $10,000 in the till. Right now. Today.\n\nI have never been this excited about a room with no chairs in it. Let's go." },
 
       // ── BUILD THE ROOM ───────────────────────────────────────
@@ -3897,7 +3920,10 @@ export class Engine {
       { id: "menu-yourmenu", say: "Want to see it the way a guest does? Tap YOUR MENU for the customer's-eye view. Beautiful, right?", target: () => customerViewOpen() ? null : el(".cbm-yourmenu")() },
 
       // ── THE PAYOFF ───────────────────────────────────────────
-      { id: "first-guest", say: "Tables. Kitchen. Crew. A menu. You know what that is?\n\nA RESTAURANT. Watch the door. WATCH THE DOOR.", onEnter: onlyShow(), until: () => (this.spawner?.getGuestsInsideCount() ?? 0) > 0 },
+      // A new restaurant starts CLOSED (Game.restaurantOpen) so nobody walks
+      // in on a building site; THIS step opens the doors. Its id is
+      // TUTORIAL_OPEN_DOORS_STEP — Skip before it opens them too (onFinish).
+      { id: TUTORIAL_OPEN_DOORS_STEP, say: "Tables. Kitchen. Crew. A menu. You know what that is?\n\nA RESTAURANT. I'm flipping the sign to OPEN — watch the door. WATCH THE DOOR.", onEnter: () => { onlyShow()(); this.setRestaurantOpen(true); }, until: () => (this.spawner?.getGuestsInsideCount() ?? 0) > 0 },
       { id: "first-guest-done", say: "THERE! A customer! An actual human with actual money!\n\nYour crew takes it from here — they cook, serve and clean on their own. You run the place." },
 
       // ── THE TOUR ─────────────────────────────────────────────
@@ -3914,8 +3940,11 @@ export class Engine {
       { id: "tour-upgrade-recipe", say: "Pick one of your ACTIVE dishes and hit Upgrade. A few dollars and some real time — then it sells for more and scores higher, forever.", onEnter: () => { onlyShow(() => this.upgradeModal.show())(); this.upgradeModal.showSection("recipes"); }, target: recipeUpgradeBtn, until: anyRecipeUpgrading },
       { id: "tour-upgrade-staff", say: "Now your CREW. Tap the STAFF tab up top, then train someone — faster cooking, faster service. It compounds.", onEnter: () => { this.upgradeModal.show(); }, target: staffTrainBtn, until: anyStaffUpgrading },
       { id: "tour-pantry-find", say: "Close that and find 🧺 PANTRY. Same place.", onEnter: onlyShow(), target: opener("🧺 Pantry"), until: () => isOpen(this.pantryModal) },
-      { id: "tour-pantry", say: "The PANTRY. Ingredients live here. Cooking eats them.\n\nRight now every restock is a manual chore. Let's fix that.", target: modalEl(this.pantryModal) },
-      { id: "tour-autoshop", say: "See AUTO-SHOP: OFF at the bottom? Tap it ON.\n\nNow your errand helper does the shopping FOR you — the pantry stays topped up forever.", target: () => isOpen(this.pantryModal) ? el('[data-autoshop-toggle="1"]')() : opener("🧺 Pantry")(), until: () => this.game.autoShopEnabled === true },
+      { id: "tour-pantry", say: "The PANTRY. Ingredients live here. Cooking eats them.\n\nYou never shop for them yourself — your errand helper does. Let me show you the switch.", target: modalEl(this.pantryModal) },
+      // Explains the switch; does NOT wait for a tap. Auto-shop starts ON
+      // (Game.autoShopEnabled) — when this step made the player switch it on,
+      // a new restaurant could not cook until here, step 42 of 50.
+      { id: "tour-autoshop", say: "See the AUTO-SHOP switch at the bottom? ON means your errand helper does the shopping FOR you — the pantry keeps topping itself up.\n\nKeep it ON. Switched off, NOBODY buys ingredients and the kitchen runs dry.", target: () => isOpen(this.pantryModal) ? el('[data-autoshop-toggle="1"]')() : opener("🧺 Pantry")() },
       { id: "tour-social-find", say: "Next: 👋 SOCIAL. Go on, I'll wait.", onEnter: onlyShow(), target: opener("👋 Social"), until: () => isOpen(this.cloudModal) },
       { id: "tour-social", say: "SOCIAL! Other players, out there, right now, in their own restaurants.\n\nFriends, leaderboards, visits. Go be nosy.", target: modalEl(this.cloudModal) },
       { id: "tour-decor-find", say: "Last one, and it's my favourite: 🎨 DECOR.", onEnter: onlyShow(), target: opener("🎨 Decor"), until: () => isOpen(this.decorModal) },
