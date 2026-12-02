@@ -1,0 +1,324 @@
+# Why the game opens slowly, and what to do about it
+
+Prep for STATUS "Make the game open faster". Measured 2 Dec 2026.
+No game code was changed, nothing was published or pushed, and nothing
+was written to the live or staging database (the pages were only opened
+as a visitor who is not logged in).
+
+**The question for Andreas: Faster opening: A, B or C?** (the options
+are at the end; recommended: **B**, done in two steps with A first.)
+
+## The short answer
+
+The download is not the problem and the database is not the problem.
+**The time goes to the graphics card.** Before the game can draw its
+first picture it has to build about 20 small programs for the graphics
+card (one per kind of surface: walls, floor, furniture, people…). In
+the game's default quality, **High**, every one of these programs
+calculates **65 lamp lights at once**, which makes each program huge
+(114,000 characters) and slow to build: **2 to 4 seconds each** on this
+PC. They are built one after the other, and while that happens the page
+is completely frozen on the plain line "Loading Cozy Bistro 3D…".
+
+- **First visit in a browser** (or the first visit after the browser
+  threw its graphics memory away): **24 to 37 seconds frozen**.
+- **Later visits**: the browser remembers the built programs, and the
+  same step takes **about 3 seconds**.
+
+On top of that, the page has three fixed waits written into its code
+(8 s, 6 s and 6 s). They are safety pauses from earlier bug fixes, and
+they add up to 15 seconds of looking at nothing.
+
+This fits what Andreas saw on staging ("it stuck quite a while until it
+opened"). Which of the two cases he hit cannot be known afterwards; see
+"What is not known".
+
+## How it was measured
+
+- **Browser:** the real Microsoft Edge on Andreas's PC (the same PC and
+  browser he used), opened by a script with an empty throwaway profile,
+  full-screen window (1912 x 956). Graphics card: NVIDIA GTX 1050 Ti.
+  The built-in test browser was not used for timing: it runs pages in
+  the background and its times are not reliable.
+- **Live and staging:** opened as a visitor who is not logged in. The
+  end point is "the login form is on screen".
+- **After login:** live and staging cannot be logged into from a test
+  browser, so this part was timed on a **local copy**: a throwaway
+  server on this PC (in memory, deleted afterwards) and a copy of the
+  page built from local `main`, with a fresh test account. Local times
+  have no internet in them; everything else is the same code.
+- "First visit" = empty browser profile. "Reload" = the same page
+  loaded again in the same browser.
+- The scripts are in `ops/loadtime/` (see "Measuring again").
+
+## The numbers
+
+Times are seconds from pressing Enter on the address.
+
+### 1. Visitor, not logged in (live and staging, real internet)
+
+| Step | Live, first visit | Staging, first visit | Live, reload | Staging, reload |
+|---|---|---|---|---|
+| Page arrives (2.7 KB) | 0.8 | 0.8 | 0.4 | 0.03 |
+| Script arrives (0.5 MB sent, 1.9 MB unpacked) | 1.6 | about 1.6 | from memory | from memory |
+| **Frozen on "Loading Cozy Bistro 3D…"** | **1.1 → 26.2** (25 s) | **1.2 → 30.4** (29 s) | 0.5 → 4.3 (3.8 s) | 0.2 → 3.3 (3.1 s) |
+| 3D scene ready | 26.2 | 30.5 | 4.4 | 3.4 |
+| Database: connected / first data | 26.4 / 26.6 (50 KB) | 31.2 / 31.4 (46 KB) | 5.1 / 5.3 | 4.4 / 4.6 |
+| **Login form on screen** | **26.4** | **31.2** | **8.8** | **8.4** |
+| A second freeze right after | 27.6 → 29.9 (2.3 s) | 35.5 → 38.5 (2.9 s) | 5.7 → 8.7 (3.0 s) | 0.5 s |
+
+- A second first visit to live gave the same picture (frozen from 2 s
+  until 28.4 s).
+- The profiler shows where the 25 seconds go: 26.2 s inside one
+  function of the 3D library, the one that waits for the graphics card
+  to finish building a program.
+- Staging: 20 programs built, 30.5 s of waiting in total; 16 of them
+  before the first picture, 4 more just after the login form appears
+  (the people models), which is the second freeze. While that second
+  freeze runs the visitor cannot type in the login form.
+- **On a reload the login form waits for a clock, not for the page:**
+  the page is ready at 3.4–4.4 s and the server has answered by 5.3 s,
+  but the form only appears at 8.4–8.8 s, because the code shows it 8
+  seconds after start, no matter what.
+- The database is quick: connecting takes 0.2 s and the first data
+  another 0.2 s. It is not part of the problem.
+
+### 2. What is downloaded on a first visit (live)
+
+| What | Files | Size sent | When |
+|---|---|---|---|
+| Page + script | 2 (+4 small) | 0.5 MB | first 1.6 s |
+| Login background picture (PNG) | 1 | 2.8 MB | from the start |
+| Music (day and night) | 2 | 4.7 MB | after the freeze |
+| People models | 11 | 10.6 MB | after the freeze, 3–7 s |
+| Dish pictures | 2 | 0.5 MB | after the freeze |
+| **Total** | | **about 19.5 MB** | |
+
+On this PC's line all of it arrives within 3–7 seconds and most of it
+after the login form is already there, so downloads are **not** what
+Andreas waited for. On a slow line (say 10 Mbit) the 19.5 MB would take
+about 16 seconds, mostly while the visitor is typing a name and
+password.
+
+### 3. After login (local copy, no internet in these times)
+
+| Case | What happens | Time |
+|---|---|---|
+| **New player, first visit** | Frozen until the scene is ready | 0.5 → 32.4 |
+| | Login form on screen | 32.5 |
+| | Presses "Create account" (the script did this at 37.1) | |
+| | **The empty room shows, nothing happens** | 8.7 s |
+| | **"Setting up your restaurant…"** | 6.2 s |
+| | Restaurant playable | 52.1, that is **15 s after the button** |
+| **Same player reloads** (restaurant, no staff yet) | Scene ready | 3.1 and 3.5 |
+| | "Setting up your restaurant…" stays until | **12.8 and 15.6** |
+| **Same player, browser's graphics memory emptied** (what a browser or driver update does) | Frozen until | 24.6 |
+| | **The login form shows for 3.4 s although he is logged in** | 24.7 → 28.1 |
+| | "Setting up your restaurant…" | 28.1 → 34.3 |
+| **Close Edge, open it again** (visitor) | Scene ready | 5.3 and 4.3 (graphics memory survived) |
+
+First visits on the local copy, five runs: scene ready at 24.6, 26.5,
+32.4, 34.0 and 37.4 s. The freeze is the same with and without the
+internet, which confirms it is the PC's graphics work.
+
+The three fixed waits, as written in the code (`v2/src/game/Engine.ts`):
+
+1. **8 s before the login form shows** (`installAuthGate`, "8s patience
+   window"). The code waits 8 seconds to see whether the visitor turns
+   out to be logged in, even after the server has already answered.
+2. **6 s before a new account gets its plot** (`afterAuth`, `GRACE_MS =
+   6000`). The code waits in case this is an old player whose
+   restaurant is still arriving. A brand-new account always pays it.
+3. **Up to 6 s on "Setting up your restaurant…"** (`revealWhenHydrated`).
+   The code waits for the staff to arrive from the server so they are
+   not seen walking in from the door. A restaurant with no staff (every
+   new player) always waits the full 6 seconds. A restaurant with staff
+   (Andreas's) waits less; how much was not measured.
+
+There is also a short one: up to 1.8 s checking for a season reset
+after login (`maybeSeasonReset`).
+
+### 4. The same page in the three quality settings (local copy)
+
+The quality setting decides how many lamp lights every graphics program
+has to calculate. A new player starts on **High**.
+
+| Quality | Lamp lights | Size of one program | First visit: scene ready | Reload: scene ready |
+|---|---|---|---|---|
+| **High** (today's start setting) | 65 | 114,000 characters | **24.6 – 37.4 s** | 3.1 – 3.5 s |
+| **Medium** | 37 | 95,000 | **11.6 s** | 1.7 s |
+| **Low** | 5 | 74,000 | **3.5 s** | 0.9 s |
+
+Building one of the big programs: High 1.6–4.1 s (0.25–0.37 s when
+remembered), Medium 0.65–1.2 s (0.10–0.15 s), Low 0.11–0.36 s (0.03 s).
+
+The code already says so itself (`v2/src/game/GraphicsQuality.ts`):
+"HIGH IS HEAVY… froze weak GPUs (the GTX 1050 Ti) for minutes… That's
+the player's call", and a clean install starts on High. Phones are
+already limited to 15 lights by the same file; PCs are not.
+
+## What is not known
+
+- **Which case Andreas hit on 2 Dec.** If his Edge had not built these
+  programs before (first time in Edge, or Edge or the graphics driver
+  had updated since, or the new winter look added programs), he waited
+  25–35 s on the frozen line. If Edge remembered them, about 4 s plus
+  the "Setting up" screen. Both fit "stuck quite a while"; the first
+  fits better.
+- **How often a browser forgets.** Browsers are documented to throw
+  this memory away when they or the graphics driver update (Edge
+  updates itself every few weeks). Here only two things were tested:
+  closing and reopening Edge keeps it (4–5 s), deleting it brings the
+  long freeze back.
+- **Other PCs.** A stronger graphics card will be faster, an office
+  laptop probably slower. Only this PC was measured. Phones were not
+  measured (they use fewer lights).
+- **Andreas's own staging restaurant** (bigger, with staff) could not
+  be timed: the test browser cannot log in there.
+- **The 10–20 s freeze of 29 Nov** when he switched the Christmas event
+  on (never reproduced) is very likely the same thing: the snow and
+  decorations need new programs, built once at 2–4 s each, then
+  remembered. Not tested.
+- Two stalls were seen once and not explained: 3.5 s on one logged-in
+  reload, and 5 s on one Low reload.
+- Background building (option B) is supported by this browser, but how
+  much total time it saves was not measured: it needs the code change.
+
+## The options
+
+Each option includes the one before it, so the answer is one letter.
+
+### A. Quick fixes (small: about one session)
+
+**What it is.** Three small changes, no new screens:
+
+1. **New players start on Medium instead of High.** High stays in the
+   settings for anyone who wants it, and a player who already chose a
+   quality keeps it.
+2. **Remove the three fixed waits.** Show the login form as soon as
+   the server says "not logged in" (not after 8 s). Give a new account
+   its plot straight away (not after 6 s). Do not wait for staff in a
+   restaurant that has none.
+3. **Honest text on the first screen**, e.g. "Preparing the graphics,
+   the first time takes a little longer", so a frozen page does not
+   look broken.
+
+**What the player gets.** First visit on a PC like this one: frozen
+for about 11 s instead of 24–37 s. Later visits: the login form after
+about 4 s instead of 8–9 s. A new account: in the restaurant about 2 s
+after "Create account" instead of 15 s. Reload of a restaurant without
+staff: about 6 s sooner.
+
+**What it costs or risks.** On Medium at most 24 of your own lamps and
+6 street lamps throw light at the same time, instead of 40 and 16; all
+lamps still glow, the nearest ones light the room. On a normal PC
+screen nothing else changes. This reverses an earlier choice (High as
+the start setting), which is why it is Andreas's call. Players who
+never touched the setting, Andreas included, also move to Medium until
+they pick High. The waits were put there to fix real bugs (an old
+player stranded on "pick a building", staff seen walking in from the
+door), so each one is replaced by "wait until the server has answered"
+rather than deleted, and those bugs are re-checked.
+The page still freezes for about 11 s on a first visit.
+
+**Can it be undone?** Yes. The start setting is one word in one file;
+the waits are one commit.
+
+### B. A plus "no more frozen page" (medium: one or two sessions more)
+
+**What it is.** The graphics programs are built in the background
+while a real loading screen is shown, with a moving bar, and the login
+form is already usable on top of it. The 3D picture is shown when it
+is ready. The game looks exactly the same afterwards.
+
+**What the player gets.** The page never looks dead. A visitor can
+type name and password while the graphics are prepared, so most of the
+wait disappears into something they have to do anyway. The total time
+until the 3D shows is probably shorter too, because the graphics card
+can then build several programs at once, but that number is not known
+until it is built and measured (first step of the work).
+
+**What it costs or risks.** It changes the order in which the page
+starts up, which is the part of the code that has broken most often
+(the "Setting up" screen, the login gate). It needs testing on PC and
+phone, logged in and logged out, new account and old account. No
+visual change, no server change, no data change.
+
+**Can it be undone?** Yes, one commit on the page; nothing on the
+server.
+
+### C. B plus lighter lamps (large: two to four sessions more)
+
+**What it is.** Change how lamp light is calculated so that it no
+longer makes every graphics program huge: fewer real lights even on
+High, the rest drawn as a cheap glow.
+
+**What the player gets.** High becomes about as quick to open as
+Medium or Low today (3–12 s first visit on this PC), and the game also
+runs smoother on weak PCs while playing.
+
+**What it costs or risks.** The restaurant looks different at night;
+this is a design change that needs Andreas's eye on screenshots before
+and after. Most work, most risk of "it looked better before".
+
+**Can it be undone?** Yes, but it is the most work to undo.
+
+### Recommendation: B, in two steps
+
+Do A first as its own step and measure again: it is small, it takes
+the first visit from about half a minute to about 11 seconds and
+removes 6–13 seconds of pure waiting for everyone. Then do the
+background building from B, because 11 seconds on a frozen line is
+still where a new tester gives up, and with B they are typing their
+name during that time. C only if, after A and B, opening on weaker PCs
+is still too slow; A already gives most of what C would.
+
+If Andreas wants A **without** the Medium change, say so: the waits go
+but the first visit stays at about half a minute until B is built.
+
+Proposed "done when" for the next item (to approve with the letter):
+on the local copy in Edge with an empty profile, the same scripts show
+(A) scene ready within 13 s on a first visit, login form within 5 s on
+a reload, restaurant within 4 s after "Create account"; (B) no freeze
+longer than 1 s before the login form, which is usable while the bar
+moves; and a new account, an old account, a logged-out visitor and a
+phone-size window all still get in, with the staff not seen walking in
+from the door.
+
+## Not in any option (small, for later)
+
+- The login background is a 2.8 MB PNG; as a JPG or WebP it would be
+  about a tenth. Matters only on slow lines.
+- The music (4.7 MB) and all 11 people models (10.6 MB) are fetched at
+  start. They could wait until they are needed.
+- The page asks the server for every table of every player. Today that
+  is 50 KB; it grows with the number of players. A visitor on staging
+  who is not logged in also receives about 11 KB every second of other
+  restaurants' movements.
+- A logged-in player can see the login form for a few seconds when the
+  page start is slow (case 3 above). Option A's first change fixes it.
+
+## Measuring again
+
+Scripts in `ops/loadtime/` (Node, no installs; they open Edge with a
+throwaway profile in `ops/loadtime/edge-profile-*`, deleted at the end,
+and write to `ops/loadtime/out/`, which is not in git):
+
+- `node visitor.mjs <label> <address> [seconds]`: visitor, first visit
+  then reload. Safe on live and staging (read-only).
+- `node restart.mjs <label> <address>`: first visit, then close and
+  reopen Edge twice.
+- `node quality.mjs <low|medium|high> <address>`: first visit and
+  reload with that quality.
+- `node player.mjs <label> <address>`: sign-up, reload, and reload with
+  the graphics memory emptied. **Local copy only**: it creates a test
+  account.
+- `node profile.mjs <label> <address> <seconds>`: one load with the
+  profiler on.
+- `node summary.mjs out/<file>.json …`: prints the times.
+- Local copy: start the throwaway server and publish as in
+  `new-restaurant-autoshop.md` ("Test notes for the next local run"),
+  build the page from PowerShell with `$env:CB_BASE='/'`,
+  `$env:CB_HOST='ws://127.0.0.1:3000'` and
+  `npx vite build --outDir <a temp folder>`, then
+  `node serve.mjs <that folder> 5190`.

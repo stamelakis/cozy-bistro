@@ -94,16 +94,21 @@ security change). Andreas can delete it in Explorer, or leave it.
    bar; on PC the Recipes dropdown jumps over the top bar half a second
    after opening (may be the test browser's size; check first). Done
    when: both open properly on a local run, phone and PC size.
-6. [auto] Prep: why the game opens slowly (Andreas, 2 Dec, staging in
-   Edge on PC; `docs/decisions/tester-feedback.md`, "Andreas on
-   staging"). Measure where the time goes from the address to a
-   playable restaurant, on staging and live; no game code changed.
-   Done when: `docs/decisions/loading-speed.md` has the numbers and
-   2–3 options with a recommendation, and "Waiting on Andreas" asks
-   "Faster opening: A, B or C?".
-7. [you: pick A, B or C] (after #6) Make the game open faster.
+6. [you: pick A, B or C] Make the game open faster. Measured 2 Dec
+   (`docs/decisions/loading-speed.md`): a first visit freezes 24–37 s
+   on "Loading…" while the graphics card builds its programs (65 lamp
+   lights in the start quality High), plus fixed waits of 8, 6 and 6 s
+   in the page's code. Options, the proposed "done when" line and the
+   measuring scripts (`ops/loadtime/`) are in that page. Not started.
 
 **Waiting on Andreas:**
+- **Faster opening: A, B or C?** (`docs/decisions/loading-speed.md`)
+  A = quick fixes: new players start on Medium quality instead of
+  High, and the three fixed waits go (first visit about 11 s instead
+  of 24–37 s). B = A plus a real loading screen while the graphics are
+  prepared, login form usable meanwhile (recommended, A first). C = B
+  plus lighter lamp lighting (changes the night look). The same reply
+  approves the "done when" line in that page.
 - **Drinks (B chosen): is the "done when" line right?** It is in
   `docs/decisions/drinks-without-barman.md`, "Chosen: B". Reply "ok"
   or what to change. And: should guests also order side dishes, so
