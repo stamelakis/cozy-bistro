@@ -5,6 +5,11 @@ Two faults were found; both lose a player's restaurant, and fixing
 either one is a choice for Andreas. The two questions are below, each
 with its options.
 
+**Chosen by Andreas on 3 Dec 2026: 1A and 2A** (the server fix for
+"Log out"; the browser's saved game remembers whose it is). Nothing is
+built yet: the two "done when" lines under "Chosen: 1A and 2A" at the
+end wait for his OK.
+
 ## The short answer
 
 1. **Whoever presses "Log out" loses their restaurant.** At the next
@@ -189,7 +194,47 @@ is the smaller of the two.
 - Whether the account that owns nothing after fault 1 can be given its
   old restaurant back by hand.
 
+## Chosen: 1A and 2A (3 Dec 2026)
+
+Two separate pieces of work, 1A first. Proposed "done when" lines,
+**not yet approved**:
+
+**1A, "Log out" keeps the restaurant (server).** Done when:
+- `npm run test:server` has tests of the hand-over rule that fail
+  without the fix: log out then log in gets the same restaurant, plot,
+  staff and saved game; a login from another browser without a log out
+  still moves everything, as today; an account's first login moves
+  nothing; a wrong password moves nothing; nobody else's login can
+  take the restaurant.
+- On a local server, `two-accounts.mjs <label> <address> relogin`
+  shows the same restaurant number, the chef and the money after
+  "Log out" and a login, on the same browser and on a second one, and
+  the account's saved game on the server still has the chef.
+- `ways-in.mjs` passes 21 of 21, and `/security-review` has been run
+  (it is the login).
+- Live and staging need Andreas's separate OK; it goes out with the
+  publish of STATUS Next #2.
+
+**2A, the browser's saved game remembers whose it is (page).** Done
+when:
+- `npm run test:page` has tests of the rule that fail without the fix:
+  another account's game in the browser counts as no game; the
+  account's own game is kept as today; a saved game from before the
+  change (no name in it) goes to whoever logs in first.
+- On a local server, `two-accounts.mjs`: Y logs in on the browser X
+  played in and sees its own chef; the chef is still on the server;
+  Y's saved game on the server is unchanged after the page saved and
+  after a reload; X's saved game is unchanged; X logging in again
+  there gets its own three staff (needs 1A); a new account made in
+  that browser gets the tutorial.
+- `ways-in.mjs` passes 21 of 21.
+
 ## For whoever builds it
+
+- 1A changes the account table, so the page's generated files change
+  with it. They must not reach `main` before the server is published
+  (CLAUDE.md, Gotchas): build and test 1A on a local server, and let
+  the publish of Next #2 carry it.
 
 - Server: `auth_record` would get the last key as a new column,
   appended LAST with `#[default(...)]` (CLAUDE.md, Gotchas);
