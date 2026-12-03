@@ -19,7 +19,7 @@
 import type { Game } from "../game/Game";
 import { HOLIDAY_EVENT_ID, HOLIDAY_UNAVAILABLE, isHolidayOn, type HolidayState } from "../game/HolidayEvent";
 import type { SaveSystem } from "../game/SaveSystem";
-import { accountNameForSavedGame, holdsOnlyEmptyStart, sendToServerStep, takeAccountsSavedGame } from "../game/savedGameRules";
+import { accountNameForSavedGame, holdsOnlyEmptyStart, isAnotherAccountsGame, sendToServerStep, takeAccountsSavedGame, withOwnerName } from "../game/savedGameRules";
 import type { SaveGameState } from "../data/types";
 
 /** Public shape of one placed_furniture row as seen by client
@@ -443,6 +443,10 @@ export class SpacetimeClient {
    * "same account on a second machine" case) lives entirely on this
    * code path; without it the user starts over with an empty shop. */
   private wasFreshStart = false;
+  /** The account whose game the page started with, as written in the
+   * browser's saved game (savedGameRules.ownerOfBrowserGame); null for
+   * nobody's. Set by Engine before connect(). */
+  private startedWithGameOf: string | null = null;
   /** Latch — flips true the first time we auto-load a cloud save so a
    * subsequent table mutation doesn't trigger a reload loop. */
   private cloudAutoLoadTriggered = false;
@@ -575,6 +579,26 @@ export class SpacetimeClient {
     this.wasFreshStart = fresh;
   }
 
+  /** Engine calls this before connect(): whose game the browser held when
+   * the page started (savedGameRules.ownerOfBrowserGame). */
+  setStartedWithGameOf(owner: string | null): void {
+    this.startedWithGameOf = owner;
+  }
+
+  /** The page was built from ANOTHER account's game: the browser's saved game
+   * carries one account's name and a different account is logged in (two
+   * accounts, one browser). Nothing of that game may be sent, written or
+   * mixed with this account's; Engine drops it and starts the page again
+   * (the rules: game/savedGameRules.ts, rule 4). */
+  holdsAnotherAccountsGame(): boolean {
+    return isAnotherAccountsGame({ gameOwner: this.startedWithGameOf, accountName: this.myUsername() });
+  }
+
+  /** The account name this page keeps its saved game under, or null. */
+  accountNameOrNull(): string | null {
+    return this.myUsername();
+  }
+
   /** The page still holds only the empty game it started with: no saved game
    * was put in, no new plot claimed, nothing of its own sent yet. Such a game
    * is nobody's (the rules: game/savedGameRules.ts). */
@@ -659,8 +683,9 @@ export class SpacetimeClient {
       console.warn("[SpacetimeDB] cloud hydrate failed", e);
       return;
     }
-    // Persist to the active slot too, so a later COLD boot finds it directly.
-    try { localStorage.setItem(key, snap.data); } catch { /* best-effort */ }
+    // Persist to the active slot too, so a later COLD boot finds it directly,
+    // with the account's name in it (whose game it is: savedGameRules.ts).
+    try { localStorage.setItem(key, withOwnerName(snap.data, this.myUsername())); } catch { /* best-effort */ }
     this.cloudAutoLoadTriggered = true;
     try { sessionStorage.setItem("cozy-bistro.cloud-autoload-latch", "1"); } catch { /* ignore */ }
     console.log(`[SpacetimeDB] applied cloud save in-place (slot ${slot}, day ${this.game.day.getDayNumber()}/tier ${this.game.getLuxuryTier()}) — no reload`);
@@ -4563,6 +4588,7 @@ export class SpacetimeClient {
           holdsOnlyEmptyStart: this.holdsOnlyEmptyStart(),
           pageDay: localDay, pageTier: localTier,
           savedDay: mySave.dayNumber, savedTier: mySave.luxuryTier,
+          holdsAnotherAccountsGame: this.holdsAnotherAccountsGame(),
         });
         if (take) {
           console.log(`[SpacetimeDB] post-login — loading ${acct ? "account_save" : "player_save"} (day ${mySave.dayNumber}/tier ${mySave.luxuryTier} over local day ${localDay}/tier ${localTier})`);
@@ -5091,6 +5117,7 @@ export class SpacetimeClient {
           holdsOnlyEmptyStart: this.holdsOnlyEmptyStart(),
           pageDay: localDay, pageTier: localTier,
           savedDay: mySave.dayNumber, savedTier: mySave.luxuryTier,
+          holdsAnotherAccountsGame: this.holdsAnotherAccountsGame(),
         });
         console.log(`[SpacetimeDB] found cloud player_save — day ${mySave.dayNumber}, tier ${mySave.luxuryTier} ($${mySave.money}); local day ${localDay}/tier ${localTier} (emptyStart=${this.holdsOnlyEmptyStart()}, take=${take})`);
         // Pull the cloud save on a fresh device (also one that holds only the
@@ -5544,6 +5571,9 @@ export class SpacetimeClient {
     //    and only on a browser with no saved game at all: a young restaurant
     //    (day 1, tier 1) on a browser that had shown the login page before
     //    lost its saved game, staff list and all, within two minutes.
+    //  - A page built from ANOTHER account's game sends nothing: until 3 Dec
+    //    2026 the second account on a browser had its saved game replaced by
+    //    the first one's.
     const emptyStart = this.holdsOnlyEmptyStart();
     const existing = this.savedGameOfMyAccount();
     const step = sendToServerStep({
@@ -5552,6 +5582,7 @@ export class SpacetimeClient {
       serverAnswered: this.isReady(),
       serverHasSavedGame: existing != null,
       serverSavedGameUnreadable: this.savedGameUnreadable,
+      holdsAnotherAccountsGame: this.holdsAnotherAccountsGame(),
     });
     if (step === "hold") return;
     if (step === "take-saved-game" && existing) {

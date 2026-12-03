@@ -20,6 +20,12 @@
  * a restaurant without staff looks either: firing someone removes them from
  * the server in the same step (StaffRouter / ErrandRouter unregister), so a
  * player who fired everybody has no staff on the server.
+ *
+ * The same holds for a page built from ANOTHER account's game (two accounts,
+ * one browser, measured 3 Dec 2026): its list is full, but of the other
+ * player's staff. The clean-up took the account's own chef for a leftover and
+ * removed him from the server. Such a list proves nothing either
+ * (savedGameRules.ts, rule 4; the page starts again without that game).
  */
 
 export interface StaffListFacts {
@@ -27,11 +33,15 @@ export interface StaffListFacts {
   pageStaff: readonly string[];
   /** Member ids the server holds for this restaurant (staff_actor rows). */
   serverStaff: readonly string[];
+  /** The page's list comes from ANOTHER account's game
+   * (savedGameRules.isAnotherAccountsGame). Left out = no. */
+  listIsAnotherAccounts?: boolean;
 }
 
 /** The page does not hold this account's staff (yet): its list is empty
- * while the server has staff. */
+ * while the server has staff, or the list is another account's. */
 export function pageLacksAccountsStaff(f: StaffListFacts): boolean {
+  if (f.listIsAnotherAccounts) return true;
   return f.pageStaff.length === 0 && f.serverStaff.length > 0;
 }
 

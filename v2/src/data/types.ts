@@ -343,6 +343,11 @@ export interface SaveGameState {
     customersServedLifetime?: number;
   };
   lastSavedAt?: number;
+  /** The account this game belongs to. Only in the copy the page keeps in the
+   * BROWSER (SaveSystem writes it; the rule: savedGameRules.ts, rule 4), so
+   * that another account logging in on the same browser does not take it for
+   * its own. Missing in copies from before 3 Dec 2026 and on the server. */
+  accountName?: string;
   staffActors?: SavedStaffActorState[];
   guests?: SavedGuestState[];
   tickets?: SavedTicketState[];

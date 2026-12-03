@@ -149,3 +149,26 @@ test("with the screen's rule: a new account is not held up", () => {
     localStaffBuilt: staffFiguresReady({ pageStaff: [], serverStaff: [], figuresBuiltForList: true }),
   }), true);
 });
+
+// ---- A page built from another account's game (two accounts, one browser) --
+
+test("THE BUG: the page's list is another account's: the account's own chef is NOT removed", () => {
+  // Measured 3 Dec 2026: Y logged in on the browser X played in. The page's
+  // list was X's three; the server held Y's chef, and he was removed.
+  const facts = { pageStaff: STAFF, serverStaff: ["chef-y"], listIsAnotherAccounts: true };
+  assert.equal(pageLacksAccountsStaff(facts), true);
+  assert.equal(ghostStaffStep(facts), "wait");
+  // Without the fact this is how a real leftover looks, and he goes.
+  assert.deepEqual(ghostStaffStep({ ...facts, listIsAnotherAccounts: false }), { remove: ["chef-y"] });
+});
+
+test("another account's list: nobody is removed whatever is on either side", () => {
+  for (const pageStaff of [[], STAFF]) for (const serverStaff of [[], STAFF, ["chef-y"]]) {
+    assert.equal(ghostStaffStep({ pageStaff, serverStaff, listIsAnotherAccounts: true }), "wait");
+  }
+});
+
+test("another account's figures are not the account's staff standing ready", () => {
+  assert.equal(staffFiguresReady({ pageStaff: STAFF, serverStaff: ["chef-y"], figuresBuiltForList: true, listIsAnotherAccounts: true }), false);
+  assert.equal(staffFiguresReady({ pageStaff: STAFF, serverStaff: STAFF, figuresBuiltForList: true, listIsAnotherAccounts: false }), true);
+});

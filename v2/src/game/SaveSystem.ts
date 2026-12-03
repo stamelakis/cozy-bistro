@@ -225,6 +225,11 @@ export class SaveSystem {
    * of its own, so the account's saved game was not loaded after the login. */
   mayWrite: (() => boolean) | null = null;
 
+  /** Engine sets this. The account name to write into the browser's copy of
+   * the game (the rule: savedGameRules.ownerNameToWrite), so the next visit
+   * can tell whose game it is. Null: no name known, none is written. */
+  ownerName: (() => string | null) | null = null;
+
   /** Erase EVERY save slot + the active-slot pointer. Used by the season reset,
    * where clearing only the "active" slot let another slot's save survive and
    * restore/backfill the old restaurant. */
@@ -252,7 +257,7 @@ export class SaveSystem {
     if (this.saveInFlight) return;
     let state: SaveGameState;
     try {
-      state = this.snapshot();
+      state = this.snapshotForBrowser();
     } catch (e) {
       this.lastSaveOk = false;
       this.lastSaveError = `snapshot error: ${e instanceof Error ? e.message : String(e)}`;
@@ -279,7 +284,7 @@ export class SaveSystem {
     if (typeof localStorage === "undefined") return;
     let json: string;
     try {
-      const state = this.snapshot();
+      const state = this.snapshotForBrowser();
       json = JSON.stringify(state);
     } catch (e) {
       this.lastSaveOk = false;
@@ -349,6 +354,16 @@ export class SaveSystem {
   /** Build a snapshot the cloud bridge can JSON-stringify and ship. */
   snapshotForCloud(): SaveGameState {
     return this.snapshot();
+  }
+
+  /** The snapshot for the browser's storage: the game plus the name of the
+   * account it belongs to. The server's copy carries no name (it is kept
+   * under the account's name there). */
+  private snapshotForBrowser(): SaveGameState {
+    const state = this.snapshot();
+    const owner = this.ownerName?.() ?? null;
+    if (owner) state.accountName = owner;
+    return state;
   }
 
   /** Build a SaveGameState snapshot from the current game systems. */

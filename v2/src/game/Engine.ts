@@ -88,7 +88,7 @@ import {
 } from "./GraphicsQuality";
 import { authGateStep, plotStep, staffReadyToReveal, STAFF_REVEAL_FALLBACK_MS } from "./openingRules";
 import { ghostStaffStep, staffFiguresReady, staffRevealLimitMs } from "./staffRosterRules";
-import { isUntouchedEmptyGame, mayWriteBrowserSave } from "./savedGameRules";
+import { browserGameAtLogin, isUntouchedEmptyGame, mayWriteBrowserSave, ownerNameToWrite, ownerOfBrowserGame } from "./savedGameRules";
 import { PICTURE_WAIT_LIMIT_MS } from "./graphicsWarmupRules";
 
 /** The tutorial step that opens a new restaurant's doors (it starts closed).
@@ -481,6 +481,14 @@ export class Engine {
     // of play in it is a real game and is kept.
     const wasFreshStart = isUntouchedEmptyGame(savedState);
     this.wasFreshStart = wasFreshStart;
+    // Whose game is it? The browser keeps ONE saved game; since 3 Dec 2026 it
+    // carries its account's name. Nobody is logged in yet at this point, so
+    // the answer is only kept here; the login gate acts on it
+    // (dropAnotherAccountsGame). Do not take this out: without it a second
+    // account on this browser gets the first one's staff, loses its own on
+    // the server and has its saved game replaced
+    // (docs/decisions/two-accounts-one-browser.md).
+    this.startedWithGameOf = ownerOfBrowserGame(savedState);
     this.game = new Game(savedState);
     this.saver = new SaveSystem(this.game);
     // What may be written into the browser's storage: savedGameRules.ts.
@@ -488,7 +496,10 @@ export class Engine {
       loggedInThisVisit: this.loggedInThisVisit,
       holdsOnlyEmptyStart: this.cloud.holdsOnlyEmptyStart(),
       serverHasSavedGame: this.cloud.accountHasReadableSavedGame(),
+      holdsAnotherAccountsGame: this.cloud.holdsAnotherAccountsGame(),
     });
+    // ...and under whose name (savedGameRules.ownerNameToWrite).
+    this.saver.ownerName = () => this.gameOwnerNameToWrite();
     // Cloud sync to SpacetimeDB Maincloud (cozy-bistro-andre). Runs in
     // parallel with the local save; if the network is down the game
     // continues working from localStorage.
@@ -527,6 +538,7 @@ export class Engine {
       return handle;
     };
     this.cloud.setWasFreshStart(wasFreshStart);
+    this.cloud.setStartedWithGameOf(this.startedWithGameOf);
     this.cloud.onSavedGameApplied = () => this.buildStaffFiguresForLoadedGame();
     this.cloud.connect();
     window.addEventListener("beforeunload", () => this.cloud.cloudSaveNow());
@@ -2712,6 +2724,51 @@ export class Engine {
    * writes nothing into the browser's storage: it holds nobody's game. */
   private loggedInThisVisit = false;
 
+  /** The account whose game the browser held when the page started
+   * (savedGameRules.ownerOfBrowserGame); null for nobody's. */
+  private startedWithGameOf: string | null = null;
+  /** The account this page was last known to be logged in as. "Log out"
+   * writes the game on its way out, when the server links nobody any more;
+   * the name for that write comes from here. */
+  private accountNameThisVisit: string | null = null;
+
+  /** The account name for the game the page writes into the browser. */
+  private gameOwnerNameToWrite(): string | null {
+    const now = this.cloud.accountNameOrNull();
+    if (now && this.cloud.isAuthenticated()) this.accountNameThisVisit = now;
+    return ownerNameToWrite({
+      accountName: this.cloud.isAuthenticated() ? now : null,
+      knownEarlierThisVisit: this.accountNameThisVisit,
+      gameOwner: this.startedWithGameOf,
+    });
+  }
+
+  /** The login gate was just passed. If the game this page was built from is
+   * ANOTHER account's (two accounts, one browser), take it out of the
+   * browser and load the page anew: the new page starts empty and takes this
+   * account's saved game from the server, as a new browser does; a new
+   * account gets its plot and the tutorial. True: the page is reloading, the
+   * caller stops. The rule: savedGameRules.browserGameAtLogin.
+   *
+   * Why a reload and not the saved game put on top: this page's figures,
+   * furniture and tutorial were built from the other account's game. The
+   * other account loses nothing but play that had not reached the server. */
+  private dropAnotherAccountsGame(): boolean {
+    const accountName = this.cloud.accountNameOrNull();
+    if (browserGameAtLogin({ gameOwner: this.startedWithGameOf, accountName }) === "keep") return false;
+    console.info(`[Engine] the browser's saved game is another account's (${this.startedWithGameOf}); logged in as ${accountName}. Dropping it and starting again.`);
+    // Both save paths off BEFORE the reload: its beforeunload handlers would
+    // write the other account's game back and send it as this account's.
+    SaveSystem.suspended = true;
+    this.cloud.suspendSaves();
+    try {
+      SaveSystem.deleteSlot(this.saver.getActiveSlot());
+      sessionStorage.removeItem("cozy-bistro.cloud-autoload-latch");
+    } catch { /* private mode */ }
+    window.location.reload();
+    return true;
+  }
+
   /**
    * Season reset. If the server's global reset generation is ahead of the one
    * this browser last processed, a player who HAS a restaurant (cloud OR local)
@@ -3310,7 +3367,10 @@ export class Engine {
     const afterAuthOnce = (): void => {
       if (didAfterAuth) return;
       didAfterAuth = true;
+      // Another account's game in the browser: out with it, and start again.
+      if (this.dropAnotherAccountsGame()) return;
       this.loggedInThisVisit = true;
+      this.accountNameThisVisit = this.cloud.accountNameOrNull();
       try { unsub?.(); } catch { /* ignore */ }
       window.clearTimeout(gateTimer);
       // The login form is gone: if the graphics are still being prepared,
@@ -4821,12 +4881,16 @@ export class Engine {
 
   /** The page's staff list and the server's, as the rules in
    * staffRosterRules.ts want them. */
-  private staffListFacts(): { pageStaff: string[]; serverStaff: string[] } {
+  private staffListFacts(): { pageStaff: string[]; serverStaff: string[]; listIsAnotherAccounts: boolean } {
     const pageStaff: string[] = [];
     for (const role of ["chef", "waiter", "barman", "errand"] as const) {
       for (const m of this.game.staff.getMembers(role)) pageStaff.push(m.id);
     }
-    return { pageStaff, serverStaff: this.cloud.listStaffActors().map((row) => row.memberId) };
+    return {
+      pageStaff,
+      serverStaff: this.cloud.listStaffActors().map((row) => row.memberId),
+      listIsAnotherAccounts: this.cloud.holdsAnotherAccountsGame(),
+    };
   }
 
   /** The page has its own staff figures standing, for a staff list that is

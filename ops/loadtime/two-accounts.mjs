@@ -44,8 +44,12 @@ async function waitFor(cdp, expr, timeoutMs, what) {
 }
 const loginForm = "!!(window.__cbm && window.__cbm.marks.loginFormVisible)";
 // The "Setting up" screen that came after the click has been gone for 4 s,
-// and the page knows its restaurant.
-const inRestaurant = `(() => { const e = window.__cozyBistro3D, m = window.__cbm; if (!e || !m || m.marks.submit == null) return false; const last = m.veils[m.veils.length - 1]; return e.cloud.getMyRestaurantId() != null && !!last && last[1] != null && last[1] > m.marks.submit && performance.now() - last[1] > 4000; })()`;
+// and the page knows its restaurant. Since 3 Dec 2026 the page loads itself
+// anew right after a login when the browser held ANOTHER account's game; that
+// new page has no click of its own (no "submit" mark), so there any "Setting
+// up" screen counts. Before the click nothing passes: a logged-out page has
+// no restaurant.
+const inRestaurant = `(() => { const e = window.__cozyBistro3D, m = window.__cbm; if (!e || !m) return false; const last = m.veils[m.veils.length - 1]; return e.cloud.getMyRestaurantId() != null && !!last && last[1] != null && (m.marks.submit == null || last[1] > m.marks.submit) && performance.now() - last[1] > 4000; })()`;
 const fillAndSubmit = (user, tab, button) => `(() => {
   document.querySelector('button[data-tab-id="${tab}"]').click();
   const ins = [...document.querySelectorAll('input')].filter(i => i.offsetParent !== null && (i.type === 'text' || i.type === 'password'));
@@ -59,20 +63,23 @@ const fillAndSubmit = (user, tab, button) => `(() => {
 // of the copy in the browser's storage.
 const STATE = (names) => `JSON.stringify((() => {
   const e = window.__cozyBistro3D;
-  const game = (json) => { if (!json) return null; try { const j = JSON.parse(json); return { staff: (j.staffMembers || []).map(m => m.id).sort(), money: Math.round(j.money), day: j.dayNumber, playSeconds: Math.round(j.totalPlaySeconds || 0), tutorial: j.tutorialDone ? 'done' : (j.tutorialStepId || null) }; } catch { return 'unreadable'; } };
+  const game = (json) => { if (!json) return null; try { const j = JSON.parse(json); return { owner: j.accountName ?? null, staff: (j.staffMembers || []).map(m => m.id).sort(), money: Math.round(j.money), day: j.dayNumber, playSeconds: Math.round(j.totalPlaySeconds || 0), tutorial: j.tutorialDone ? 'done' : (j.tutorialStepId || null) }; } catch { return 'unreadable'; } };
   const acct = e && e.cloud.getCurrentAccount ? e.cloud.getCurrentAccount() : null;
   return {
     loggedInAs: acct ? acct.username : null,
     nameInBrowser: localStorage.getItem('cozy-bistro.username'),
     restaurantId: e && e.cloud.getMyRestaurantId() != null ? String(e.cloud.getMyRestaurantId()) : null,
-    page: e ? { staff: ['chef', 'waiter', 'barman', 'errand'].flatMap(r => e.game.staff.getMembers(r).map(x => x.id)).sort(), money: Math.round(e.game.economy.getMoney()), day: e.game.day.getDayNumber() } : null,
+    pageLoadedAnewAfterLogin: !!window.__cbm && window.__cbm.marks.submit == null,
+    page: e ? { staff: ['chef', 'waiter', 'barman', 'errand'].flatMap(r => e.game.staff.getMembers(r).map(x => x.id)).sort(), money: Math.round(e.game.economy.getMoney()), day: e.game.day.getDayNumber(), tutorial: e.game.tutorialDone ? 'done' : (e.game.tutorialStepId || null) } : null,
+    tutorialChefOnScreen: !!(e && e.tutorial && e.tutorial.active),
+    dialogButtons: [...document.querySelectorAll('button')].filter(q => q.offsetParent !== null && /^(Later|Got it|Skip)/.test(q.textContent.trim())).map(q => q.textContent.trim()),
     figures: e && e.router ? ['chef', 'waiter', 'barman', 'errand'].flatMap(r => e.game.staff.getMembers(r)).filter(x => e.router.findCharacterByMemberId(x.id) || (e.errand && e.errand.findCharacterByMemberId(x.id))).length : null,
     serverStaffHere: e ? e.cloud.listStaffActors().map(a => a.memberId).sort() : null,
     savedOnServer: e ? Object.fromEntries(${JSON.stringify(names)}.map(n => [n, game((e.cloud.getAccountSave(n) || {}).data)])) : null,
     savedUnderThisBrowsersIdentity: e && e.cloud.identity ? game((e.cloud.getPlayerSave(e.cloud.identity) || {}).data) : null,
     inBrowser: game(localStorage.getItem('cozy-bistro-3d-save')),
     pickModal: !![...document.querySelectorAll('*')].find(el => /PICK YOUR BUILDING/.test(el.textContent || '') && el.children.length === 0),
-    log: window.__cbm ? window.__cbm.log.filter(l => /post-login|cloud save|in-place|NOT sending|purging ghost|ghost|auto-claim|REFUSED|Refusing|season-reset|error/i.test(l[2])).map(l => l[2].slice(0, 200)) : [],
+    log: window.__cbm ? window.__cbm.log.filter(l => /post-login|cloud save|in-place|NOT sending|purging ghost|ghost|auto-claim|REFUSED|Refusing|season-reset|another account|error/i.test(l[2])).map(l => l[2].slice(0, 200)) : [],
   };
 })())`;
 const names = [X, Y, Z, W];
