@@ -22,6 +22,7 @@ mod reducers;
 pub mod wish_rules;
 pub mod holiday_rules;
 pub mod guest_tick_rules;
+pub mod login_rules;
 
 // Re-export everything so SpacetimeDB's macros can find the symbols.
 pub use tables::*;

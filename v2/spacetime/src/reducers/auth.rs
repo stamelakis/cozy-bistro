@@ -7,7 +7,12 @@
 //! a `identity` field pointing to the Player that currently "owns"
 //! the account on this server. Logging in from a new browser
 //! updates `auth_record.identity` to the new sender; the old
-//! Identity loses its claim.
+//! Identity loses its claim. A log out blanks it and remembers the
+//! key in `auth_record.logged_out_identity`, so the next login still
+//! knows where the account's restaurant is. WHO may log in or sign up
+//! where, and which key a login moves things from, is decided in
+//! `login_rules.rs` (pure, tested: `npm run test:server` in v2/);
+//! the reducers here read the rows, ask it, and write the answer.
 //!
 //! Password hashing: per-user 16-byte salt → SHA-256 of (salt ||
 //! password) → stored as "{salt_hex}${hash_hex}". Verification
@@ -21,6 +26,7 @@ use spacetimedb::{reducer, ReducerContext, Table};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 use rand::RngCore;
+use crate::login_rules::{self, AccountKeys, Login, LoginFacts, Refusal};
 use crate::tables::{
     auth_record, ban_record, building, password_reset_request, player_save,
     restaurant, save_snapshot, co_owner, leaderboard_entry, achievement_unlock,
@@ -37,6 +43,27 @@ const PASSWORD_MIN_LEN: usize = 6;
 const PASSWORD_MAX_LEN: usize = 64;
 const RESET_MESSAGE_MAX_LEN: usize = 500;
 
+/// Shown when a login or sign-up comes from a key that still owns the
+/// restaurant of a DIFFERENT account that logged out on it. The page
+/// throws its key away at a log out, so a reload gets a clean one.
+const KEY_HOLDS_ANOTHER_ACCOUNT_MSG: &str =
+    "Another account logged out in this browser tab. Reload the page, then try again.";
+
+/// The zero Identity is the server's "no key": `None` for the rules.
+fn key_or_none(id: spacetimedb::Identity) -> Option<spacetimedb::Identity> {
+    (id != spacetimedb::Identity::ZERO).then_some(id)
+}
+
+/// Does the restaurant of a logged-out account OTHER than `me` still sit
+/// on `key`? (`me` = "" asks about every account.) A scan of the account
+/// table; `login` only asks after the password was right.
+fn holds_another_accounts_things(ctx: &ReducerContext, key: spacetimedb::Identity, me: &str) -> bool {
+    let zero = spacetimedb::Identity::ZERO;
+    if key == zero { return false; }
+    ctx.db.auth_record().iter()
+        .any(|a| a.username != me && a.identity == zero && a.logged_out_identity == key)
+}
+
 /// Sign up a new account. Validates inputs, ensures the username is
 /// unique (case-insensitive), hashes the password, and creates an
 /// `auth_record` row pointing at the current sender Identity.
@@ -52,13 +79,20 @@ pub fn sign_up(ctx: &ReducerContext, username: String, password: String) -> Resu
     let username_lc = validate_username(&username)?;
     validate_password(&password)?;
 
-    if ctx.db.auth_record().username().find(&username_lc).is_some() {
-        return Err("Username already taken".into());
-    }
-
-    // Don't let an identity claim multiple accounts.
-    for existing in ctx.db.auth_record().identity().filter(identity) {
-        return Err(format!("This session is already signed in as '{}' — log out first", existing.display_name));
+    // Don't let an identity claim multiple accounts, and don't let a new
+    // account be made on a key that still owns a logged-out account's
+    // restaurant (login_rules.rs).
+    let username_taken = ctx.db.auth_record().username().find(&username_lc).is_some();
+    let already_here = ctx.db.auth_record().identity().filter(identity).next();
+    let holds_things = holds_another_accounts_things(ctx, identity, "");
+    match login_rules::decide_sign_up(username_taken, already_here.is_some(), holds_things) {
+        None => {}
+        Some(Refusal::UsernameTaken) => return Err("Username already taken".into()),
+        Some(Refusal::SenderHoldsAnotherAccountsThings) => return Err(KEY_HOLDS_ANOTHER_ACCOUNT_MSG.into()),
+        Some(_) => return Err(format!(
+            "This session is already signed in as '{}' — log out first",
+            already_here.map(|a| a.display_name).unwrap_or_default(),
+        )),
     }
 
     let hash = hash_password(ctx, &password);
@@ -75,6 +109,7 @@ pub fn sign_up(ctx: &ReducerContext, username: String, password: String) -> Resu
         // it has nothing to wipe, and must never inherit a pending one.
         season_gen_done: ctx.db.game_reset().id().find(1)
             .map(|g| g.generation as i64).unwrap_or(0),
+        logged_out_identity: spacetimedb::Identity::ZERO,
     });
     if is_admin {
         log::info!("Admin account bootstrapped: {}", username.trim());
@@ -93,45 +128,65 @@ pub fn login(ctx: &ReducerContext, username: String, password: String) -> Result
     let username_lc = validate_username(&username)?;
     validate_password(&password)?;
 
-    let account = ctx.db.auth_record().username().find(&username_lc)
-        .ok_or_else(|| "No account with that username".to_string())?;
-    if !verify_password(&password, &account.password_hash) {
-        return Err("Wrong password".into());
-    }
-
-    // Banned-account check — same shape as the password verify path
-    // (clear error string, no side effects) so a banned player gets
-    // told once and the auth_record.identity is NOT moved over. Reason
-    // is included if the admin left one so the player has something
-    // concrete to ask about when they email the admin.
-    if let Some(ban) = ctx.db.ban_record().username().find(&username_lc) {
-        let reason_part = if ban.reason.is_empty() { String::new() }
-            else { format!(" — reason: {}", ban.reason) };
-        return Err(format!("This account has been banned{reason_part}"));
-    }
-
-    // Already logged in as the SAME account on this identity → no-op.
-    if account.identity == identity {
-        return Ok(());
-    }
-
-    // If our current identity is already signed in as a DIFFERENT
-    // account, refuse — explicit logout required to avoid orphaning.
-    for existing in ctx.db.auth_record().identity().filter(identity) {
-        if existing.username != username_lc {
-            return Err(format!("This session is already signed in as '{}' — log out first", existing.display_name));
-        }
-    }
-
-    // Capture the OLD identity before we overwrite the auth_record.
-    // This is the identity that previously owned all of this account's
-    // restaurants / buildings / saves / achievements; we transfer
-    // everything below.
-    let old_identity = account.identity;
+    // Read the facts, ask the rules (login_rules.rs), do what they say.
+    // The checks keep their old order: no account, wrong password, banned
+    // (a banned player is told once, with the admin's reason, and nothing
+    // moves), already open here, this key is another account.
+    let account = ctx.db.auth_record().username().find(&username_lc);
+    let keys = account.as_ref().map(|a| AccountKeys {
+        open_on: key_or_none(a.identity),
+        left_on: key_or_none(a.logged_out_identity),
+    });
+    let password_ok = account.as_ref()
+        .is_some_and(|a| verify_password(&password, &a.password_hash));
+    let ban = if password_ok { ctx.db.ban_record().username().find(&username_lc) } else { None };
+    // The remaining facts only matter for a login that may go through;
+    // a wrong password never gets to read them.
+    let may_enter = password_ok && ban.is_none();
+    let other_account_here = if may_enter {
+        ctx.db.auth_record().identity().filter(identity).find(|e| e.username != username_lc)
+    } else { None };
+    let old_key = keys.and_then(login_rules::things_sit_on);
+    let decision = login_rules::decide_login(LoginFacts {
+        sender: identity,
+        account: keys,
+        password_ok,
+        banned: ban.is_some(),
+        sender_is_another_account: other_account_here.is_some(),
+        sender_holds_another_accounts_things:
+            may_enter && holds_another_accounts_things(ctx, identity, &username_lc),
+        old_key_is_another_account: may_enter && old_key.is_some_and(|k|
+            ctx.db.auth_record().identity().filter(k).any(|e| e.username != username_lc)),
+    });
+    let (new_keys, move_from) = match decision {
+        Login::Refuse(why) => return Err(match why {
+            Refusal::NoAccount | Refusal::UsernameTaken => "No account with that username".to_string(),
+            Refusal::WrongPassword => "Wrong password".to_string(),
+            Refusal::Banned => {
+                let reason = ban.map(|b| b.reason).unwrap_or_default();
+                let reason_part = if reason.is_empty() { String::new() }
+                    else { format!(" — reason: {}", reason) };
+                format!("This account has been banned{reason_part}")
+            }
+            Refusal::SenderIsAnotherAccount => format!(
+                "This session is already signed in as '{}' — log out first",
+                other_account_here.map(|a| a.display_name).unwrap_or_default(),
+            ),
+            Refusal::SenderHoldsAnotherAccountsThings => KEY_HOLDS_ANOTHER_ACCOUNT_MSG.to_string(),
+        }),
+        // Already logged in as the SAME account on this identity → no-op.
+        Login::AlreadyHere => return Ok(()),
+        Login::Open { keys, move_from } => (keys, move_from),
+    };
+    let Some(account) = account else {
+        return Err("No account with that username".into());
+    };
 
     // Move the identity claim onto the new sender.
+    let zero = spacetimedb::Identity::ZERO;
     ctx.db.auth_record().username().update(AuthRecord {
-        identity,
+        identity: new_keys.open_on.unwrap_or(zero),
+        logged_out_identity: new_keys.left_on.unwrap_or(zero),
         ..account
     });
 
@@ -151,7 +206,11 @@ pub fn login(ctx: &ReducerContext, username: String, password: String) -> Result
     // client kept auto-creating fresh restaurants on each login.
     //
     // Transfer every entity that's keyed by the old identity:
-    transfer_identity_resources(ctx, old_identity, identity);
+    // `move_from` is the key the account's things sit on: the key it
+    // was open on, or, after a "Log out", the key it logged out on.
+    if let Some(old_identity) = move_from {
+        transfer_identity_resources(ctx, old_identity, identity);
+    }
 
     Ok(())
 }
@@ -170,7 +229,7 @@ fn transfer_identity_resources(
 ) {
     if old_id == new_id { return; }
     let zero = spacetimedb::Identity::__dummy();
-    if old_id == zero { return; } // first-ever login or post-logout — nothing to move
+    if old_id == zero { return; } // no old key — nothing to move
 
     // --- restaurant.owner ---
     // Snapshot ids first; updating during iter() is unsafe.
@@ -289,8 +348,10 @@ fn transfer_identity_resources(
 }
 
 /// Log out — releases the current identity's claim by setting the
-/// auth_record back to a sentinel "unowned" identity. The account
-/// row itself is preserved; the player can log in again later.
+/// auth_record back to a sentinel "unowned" identity, and REMEMBERS the
+/// key in `logged_out_identity`: the restaurant, plot and saved game
+/// stay on that key, and the next `login` moves them from it. The
+/// account row itself is preserved; the player can log in again later.
 #[reducer]
 pub fn logout(ctx: &ReducerContext) -> Result<(), String> {
     let identity = ctx.sender;
@@ -299,9 +360,14 @@ pub fn logout(ctx: &ReducerContext) -> Result<(), String> {
         .ok_or_else(|| "Not signed in on this session".to_string())?;
     // Set the account's identity field to the zero Identity. Future
     // logins will pick it up again with a valid password.
-    let zero_identity = spacetimedb::Identity::__dummy();
+    let zero_identity = spacetimedb::Identity::ZERO;
+    let after = login_rules::after_logout(AccountKeys {
+        open_on: Some(identity),
+        left_on: key_or_none(owned.logged_out_identity),
+    });
     ctx.db.auth_record().username().update(AuthRecord {
-        identity: zero_identity,
+        identity: after.open_on.unwrap_or(zero_identity),
+        logged_out_identity: after.left_on.unwrap_or(zero_identity),
         ..owned
     });
     Ok(())

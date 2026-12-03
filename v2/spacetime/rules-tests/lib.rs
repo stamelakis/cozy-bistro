@@ -12,3 +12,6 @@ pub mod holiday_rules;
 
 #[path = "../src/guest_tick_rules.rs"]
 pub mod guest_tick_rules;
+
+#[path = "../src/login_rules.rs"]
+pub mod login_rules;

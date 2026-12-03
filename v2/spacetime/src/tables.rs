@@ -60,6 +60,16 @@ pub struct AuthRecord {
     /// #[default] for an additive migration.
     #[default(0i64)]
     pub season_gen_done: i64,
+    /// The key (Identity) the account was open on when it pressed "Log
+    /// out"; the zero Identity while the account is open, and for an
+    /// account that logged out before this column existed. The account's
+    /// restaurant, plot and saved game still belong to that key, and the
+    /// next `login` moves them from it. Without it a log out followed by
+    /// a login gave the player a new empty restaurant (2026-12-03,
+    /// docs/decisions/two-accounts-one-browser.md; rules: login_rules.rs).
+    /// Appended LAST + #[default] for an additive migration.
+    #[default(Identity::ZERO)]
+    pub logged_out_identity: Identity,
 }
 
 /// A ban applied to an account. One row per banned username; presence

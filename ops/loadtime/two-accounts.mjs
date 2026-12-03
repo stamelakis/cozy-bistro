@@ -4,7 +4,8 @@
 // second account get, and is either account's saved game on the server
 // changed? Prints the facts at every step; it judges nothing.
 // usage: node two-accounts.mjs <label> <test address> [relogin]
-//   relogin = only step R: ONE account logs out and in again, same browser.
+//   relogin = only step R: ONE account logs out and in again, on the same
+//             browser, then logs out and logs in on a second browser.
 //
 //  Q.  account Y is made in its own browser: one chef. That browser is closed.
 //  P1. account X is made in browser P: a chef and two waiters.
@@ -14,7 +15,8 @@
 //      closed and the page saved, after a reload.
 //  P4. P logs out and logs in as X again.
 //  P5. P logs out and signs up a brand-new account Z.
-//  R.  account W in its own browser (one chef) logs out and logs in again.
+//  R.  account W in its own browser (one chef) logs out and logs in again
+//      (R2), then logs out and logs in on a second browser (R3).
 // Local copy only: it creates four test accounts. The test address must serve
 // the development build (docs/decisions/loading-speed.md, "Measuring again").
 // Results: out/<label>-two-accounts.json
@@ -180,5 +182,24 @@ try {
   await closeDialogsAndSave(b.cdp);
   await sleep(20000);
   await note(b.cdp, "R2 W logged out and in again: dialogs closed, saved, 20 s later");
+  await logOut(b.cdp);
+  await note(b.cdp, "R3 W logged out again (login page)");
+} finally { await b.close(); }
+await sleep(2000);
+
+// ---- R3. the same account logs in on a SECOND browser after that log out --
+b = await launch(join(here, "edge-profile-" + label + "-r2"));
+try {
+  await b.cdp.send("Page.navigate", { url: devUrl });
+  await waitFor(b.cdp, loginForm, 120000, "login form in the second browser");
+  await sleep(1000);
+  await b.cdp.eval(fillAndSubmit(W, "login", "Log in"));
+  await sleep(6000);
+  await waitFor(b.cdp, inRestaurant, 60000, "restaurant after W logged in on a second browser");
+  await note(b.cdp, "R3 W logged in on a second browser: at once");
+  await shot(b.cdp, "r3-second-browser");
+  await closeDialogsAndSave(b.cdp);
+  await sleep(20000);
+  await note(b.cdp, "R3 W on a second browser: dialogs closed, saved, 20 s later");
 } finally { await b.close(); }
 writeFileSync(join(here, "out", `${label}-two-accounts.json`), JSON.stringify(out, null, 1));
