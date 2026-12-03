@@ -8,8 +8,9 @@ with its options.
 **Chosen by Andreas on 3 Dec 2026: 1A and 2A** (the server fix for
 "Log out"; the browser's saved game remembers whose it is). He approved
 the two "done when" lines under "Chosen: 1A and 2A" the same day.
-**1A is built and tried on a local server (3 Dec, "1A, built and
-tried" at the end); it is NOT on staging or live.** 2A is not built.
+**Both are built and tried on a local server (3 Dec; "1A, built and
+tried" and "2A, built and tried" at the end). Neither is on staging
+or live:** they are on local `main` and go out with STATUS Next #2.
 
 ## The short answer
 
@@ -333,3 +334,91 @@ page's generated files anew and push the page right after it; the
 generated files are NOT in `b659ba1` and must not reach `main`
 earlier. Afterwards, on live: one test account, "Log out", log in,
 same restaurant.
+
+## 2A, built and tried (3 Dec 2026)
+
+**On local `main` only** (`c63501a`, not pushed). Page only, no server
+change. Not on staging, not on live: it goes with the page push of
+STATUS Next #2.
+
+**What was built.**
+- The page writes the account's name into the saved game it keeps in
+  the browser. The copy on the server gets no name (the server already
+  keeps it per account).
+- At every way in (a typed login, a sign-up, and the silent login of a
+  browser that is still logged in) the page asks one question: is the
+  game in this browser named for another account? If yes, it deletes
+  that copy and loads itself anew, once. The new page starts empty,
+  is still logged in, and does what a new browser does: it takes the
+  account's own saved game from the server, or, for a new account,
+  gets a plot and the tutorial.
+- For the second or so in between, while the page still holds the
+  other account's game: nothing is sent to the server, nothing is
+  written to the browser, the two games are not mixed, and no staff
+  are removed from the server.
+- A saved game with no name in it (from before this change) goes to
+  whoever logs in first, as before. An account's own game is kept, as
+  before. An empty game nobody played has no owner.
+- The rules are in `v2/src/game/savedGameRules.ts`
+  (`isAnotherAccountsGame`, `browserGameAtLogin`, `ownerNameToWrite`,
+  `withOwnerName`, and one more fact in the take, send and write
+  rules) and `v2/src/game/staffRosterRules.ts`.
+
+**Why the page loads anew, and does not swap the game in place.** The
+figures, the furniture and the tutorial on the page were all built
+from the other account's game. For a new account there is no "back to
+an empty start" on a running page. Loading anew uses the one path
+that is already tested, the new browser's. The price: the second
+account sees the loading screen a second time.
+
+**The tests.** `npm run test:page`: 138 pass, 0 fail (22 new; 116
+before). They cover the three cases of the "done when" line. Checked
+that they bite, one guard taken out at a time: "is it another
+account's" always no, 3 fail; sending allowed, 2 fail; the staff
+clean-up allowed, 3 fail; writing and taking allowed, 3 fail; a game
+with no name counted as another's, 3 fail.
+
+**On a local server, real Edge** (`two-accounts.mjs`; accounts X with
+a chef and two waiters, Y with a chef, in one browser):
+
+| | Before (this morning) | After the fix |
+|---|---|---|
+| Y logs in where X played: staff on the page | X's chef and two waiters | Y's own chef, one figure in the room |
+| Y's chef on the server | removed in the first seconds | there at once, 20 s later, after the page saved, after a reload |
+| Y's saved game on the server | replaced by X's game | Y's own, with its chef |
+| X's saved game on the server | untouched | untouched (chef, two waiters, $9,770) |
+| X logs in again there | a new empty restaurant (fault 1) | its own restaurant, chef and two waiters, $9,770 |
+| A new account Z made there | no tutorial | empty restaurant, $10,000, the tutorial's first step with its chef on screen |
+
+The browser's copy carried the name of the account that was logged
+in at each step; the copies on the server carried none. Account W,
+alone in its own browser, logged out and in again: the page did NOT
+load anew, same restaurant, chef, $9,920; the same on a second
+browser.
+
+**`ways-in.mjs`: 21 of 21 pass.**
+
+**Not checked, and limits.**
+- Live and staging. A phone. A real second PC. Saved-game slots 2
+  and 3 (the rule is the same; only slot 1 was tried).
+- The silent login while the browser holds another account's game was
+  not produced in Edge; it goes through the same check as the typed
+  login.
+- What the first account played in the last minute or so, if it had
+  not reached the server, is lost when the second one logs in (known
+  when 2A was chosen).
+- A page from before this change, still open in a tab or cached,
+  writes the game without a name. Such a game goes to whoever logs in
+  first, as before.
+- Other small notes the browser keeps are still per browser, not per
+  account: "guide seen", the clock of the starter grant, the layout
+  of the panels.
+
+**Seen on the way, not looked into.** In this run account Y, the
+first account made on a brand-new database, still had $10,000 after
+hiring its chef; in the morning run it had $9,920, and W had $9,920
+in this run too. This change does not touch money.
+
+**Going live (with Next #2).** Nothing extra to publish: it is in the
+page. Afterwards, on live: log a second test account in on a browser
+the first one played in; it must see its own restaurant and staff.

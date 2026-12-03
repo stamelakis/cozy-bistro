@@ -88,6 +88,10 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
   it. While an account is logged out, no other account may log in or sign up on that key (it still owns the
   restaurant). Rules + tests: `login_rules.rs`. Rejected: a page-only log out (old pages still lose the
   restaurant), blanking the key (the bug). `docs/decisions/two-accounts-one-browser.md`.
+- **The browser's saved game carries its account's name (2026-12-03):** only the browser's copy. At every way
+  in, a game named for another account is deleted and the page loads anew once; until then nothing is sent,
+  written, mixed or removed. No name = whoever logs in first (`savedGameRules.ts`, `staffRosterRules.ts`,
+  tested). Rejected: swapping the game in on a running page, emptying the browser at "Log out". Same page.
 - **Money rules are pure functions with tests (guest wishes, 2026-11-23):** `wish_rules.rs` decides and
   returns "what to write"; `restaurant_sim.rs` only reads rows and applies it. The $60-a-game-day ceiling
   comes from the pause (min 120 s) stamped on EVERY wish event in `restaurant.last_wish_micros`; change a
@@ -109,25 +113,21 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
   never shrinks by itself; that filled the previous host and the database was deleted without a backup.
   Rejected: Maincloud (ticks cost ~$25/month), running without pruning, pruning a database that isn't
   healthy (lost the lab database). Rules that must stay: `ops/backend/README.md` "Why it is built this way".
-- **New restaurants: Auto-shop ON, doors CLOSED (2026-12-02):** the
-  tutorial's `first-guest` step opens them, Skip before it too; a save
-  without the door flag counts as open. Rejected: Auto-shop off until the
-  tutorial teaches it (nothing cooked). `docs/decisions/new-restaurant-autoshop.md`
-- **Staffing gates (0149af8):** no orders without an active waiter (barman for
-  bar seats), no ticket/ingredients/restock without an active chef/barman, no
-  auto-shopping without auto_shop_enabled AND an active errand helper. The H.14
-  ordering fallback is gated on roster presence: it is for BUSY staff, not ABSENT staff.
-  Rejected: letting the 24/7 economy run unstaffed (it drained wallets with zero sales).
+- **New restaurants: Auto-shop ON, doors CLOSED (2026-12-02):** the tutorial's `first-guest` step opens
+  them, Skip before it too; a save without the door flag counts as open. Rejected: Auto-shop off until
+  the tutorial teaches it (nothing cooked). `docs/decisions/new-restaurant-autoshop.md`
+- **Staffing gates (0149af8):** no orders without an active waiter (barman for bar seats), no
+  ticket/ingredients/restock without an active chef/barman, no auto-shopping without auto_shop_enabled
+  AND an active errand helper. The H.14 ordering fallback is gated on roster presence: it is for BUSY
+  staff, not ABSENT staff. Rejected: a 24/7 economy running unstaffed (drained wallets, zero sales).
 - **Litter is manual (0149af8):** pieces persist (cap 12) until the player taps ♻ (+$2, client drips
   claims every 2.6s; server claim_recycle cooldown 2.5s). Rejected: passive auto-recycle income.
-- **Season reset is ACCOUNT-scoped (773f317):** auth_record.season_gen_done +
-  process_season_reset (stamp+wipe in one transaction). localStorage marker is
-  only a per-browser hint. Rejected: per-browser marker alone — it wiped the
-  live restaurant from every new device/domain (ate two restaurants).
-- **Dishware reservations are server-side (61b0728):** reserve_course_dish at
-  ticket creation (both paths), idempotent by CSV length; client reserve/
-  settle/mirror fully gated off under isServerSim("dishware"). Tier-0 CSV
-  entries are positional sentinels — skip in place, never filter.
+- **Season reset is ACCOUNT-scoped (773f317):** auth_record.season_gen_done + process_season_reset
+  (stamp+wipe in one transaction). localStorage marker is only a per-browser hint. Rejected: per-browser
+  marker alone — it wiped the live restaurant from every new device/domain (ate two restaurants).
+- **Dishware reservations are server-side (61b0728):** reserve_course_dish at ticket creation (both
+  paths), idempotent by CSV length; client reserve/settle/mirror fully gated off under
+  isServerSim("dishware"). Tier-0 CSV entries are positional sentinels — skip in place, never filter.
 - **PC GUI = one top bar (…57b7e6c):** TopStrip zones (nav left / labeled tile rows center /
   timers+bell right / floor tab below); Build, Recipe Menu, Chat, Players start HIDDEN and toggle as
   bar-anchored dropdowns (Engine.toggleDock). Desktop hides sidebar .cb-hud-buttons; mobile hides the
