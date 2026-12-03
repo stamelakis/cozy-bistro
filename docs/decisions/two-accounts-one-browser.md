@@ -6,9 +6,9 @@ either one is a choice for Andreas. The two questions are below, each
 with its options.
 
 **Chosen by Andreas on 3 Dec 2026: 1A and 2A** (the server fix for
-"Log out"; the browser's saved game remembers whose it is). Nothing is
-built yet: the two "done when" lines under "Chosen: 1A and 2A" at the
-end wait for his OK.
+"Log out"; the browser's saved game remembers whose it is). He approved
+the two "done when" lines under "Chosen: 1A and 2A" the same day.
+Nothing is built yet.
 
 ## The short answer
 
@@ -196,8 +196,8 @@ is the smaller of the two.
 
 ## Chosen: 1A and 2A (3 Dec 2026)
 
-Two separate pieces of work, 1A first. Proposed "done when" lines,
-**not yet approved**:
+Two separate pieces of work, 1A first. The "done when" lines,
+**approved by Andreas on 3 Dec**:
 
 **1A, "Log out" keeps the restaurant (server).** Done when:
 - `npm run test:server` has tests of the hand-over rule that fail

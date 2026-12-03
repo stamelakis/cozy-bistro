@@ -90,20 +90,18 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
    bar; on PC the Recipes dropdown jumps over the top bar half a second
    after opening (may be the test browser's size; check first). Done
    when: both open properly on a local run, phone and PC size.
-6. [you: approve the "done when" line] "Log out" keeps the restaurant
-   (**Andreas chose 1A on 3 Dec**): a server fix to the login, built
-   and tested locally, live with #2's publish. Proposed line:
+6. [auto] "Log out" keeps the restaurant (**Andreas chose 1A and
+   approved the line on 3 Dec**): a server fix to the login, built and
+   tested on a local server only; live and staging need his separate
+   OK (with #2's publish). Done when: the 1A line in
    `docs/decisions/two-accounts-one-browser.md`, "Chosen: 1A and 2A".
-7. [you: approve the "done when" line] (after #6) The browser's saved
-   game remembers whose it is (**he chose 2A**), page only. Same place.
+7. [auto] (after #6) The browser's saved game remembers whose it is
+   (**2A, line approved 3 Dec**), page only, not pushed. Done when:
+   the 2A line in the same place.
 
 **Waiting on Andreas:**
-- **"Log out" and the shared browser (1A and 2A chosen): are the two
-  "done when" lines right?** They are in
-  `docs/decisions/two-accounts-one-browser.md`, "Chosen: 1A and 2A".
-  Reply "ok" or what to change. Until it is live: do not press
-  "Log out" on live or staging (the next login gets a new empty
-  restaurant).
+- Until the "Log out" fix is live (Next #6): do not press "Log out"
+  on live or staging (the next login gets a new empty restaurant).
 - **Drinks (B chosen): is the "done when" line right?** It is in
   `docs/decisions/drinks-without-barman.md`, "Chosen: B". Reply "ok"
   or what to change. And: should guests also order side dishes, so
@@ -196,6 +194,7 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
   averages ~1/hour so it's rarely seen live.
 
 ## History
+- 2026-12-03: Andreas approved the "done when" lines for 1A and 2A (Next #6 and #7, now `[auto]`). Nothing built yet.
 - 2026-12-03: Andreas chose 1A and 2A for "Log out loses the restaurant" and "a second account in the same browser" (Next #6, #7). Proposed "done when" lines written into `docs/decisions/two-accounts-one-browser.md`; they wait for his OK. Nothing built yet.
 - 2026-12-03: Leftovers of the saved-game fix done (was Next #6; page and test scripts only, `0c4255d`, not pushed). (a) Sign-up now keeps the account's name in the browser and the page asks the server first which account it is (`accountNameForSavedGame`, 4 new tests, `npm run test:page` 116 pass, type check clean): on a local server in real Edge the saved game was in the page 0.08 s after "Log in", and 0.01–0.02 s after the login reached the page in three `ways-in.mjs` runs (before 5–7 s). (c) `ways-in.mjs` waits for a loading screen that ended after the click and for the restaurant; 21 checks now; three runs in a row passed 21 of 21 with the PC at 33–43 %. Earlier runs the same night failed with the PC at 100 % from other work (a locked browser folder, a page standing still 6 s, a first picture that took over 60 s), none of them the old fault. (b) Tried with the new `two-accounts.mjs`, nothing changed: "Log out" followed by a login gives a new empty restaurant (server, since August), and a second account in the same browser gets the first one's staff and saved game; a new account in a used browser gets no tutorial. Two questions for Andreas: `docs/decisions/two-accounts-one-browser.md`. Not checked: live, a real second PC or phone. Record: `docs/decisions/loading-speed.md`, "The leftovers".
 - 2026-12-03: Andreas approved the leftovers of the saved-game fix with their "done when" line (Next #6, now `[auto]`). Nothing built yet.
