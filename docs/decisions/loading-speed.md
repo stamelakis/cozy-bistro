@@ -685,25 +685,86 @@ games only.
   Nobody has reported this; on live only two accounts exist.
 - If taking the account's saved game fails halfway, the page saves
   nothing to the server for that visit (the safe side). Not seen.
-- Logging out and into a DIFFERENT account in the same browser (below).
+- Logging out and into a DIFFERENT account in the same browser: tried
+  on 3 Dec, it goes wrong, and so does "Log out" by itself
+  (`two-accounts-one-browser.md`). Not changed, waits on Andreas.
 - Live: the fix is on local `main` and goes live with the next push
   (STATUS, Next #2).
 
-**Seen on the way, not changed**
+**Seen on the way** (the first is fixed, see "The leftovers" below)
 
-- Signing up never stores the account's name in the browser; only
-  "Log in" does. An account that never logged in by hand therefore has
+- Signing up never stored the account's name in the browser; only
+  "Log in" did. An account that never logged in by hand therefore had
   no save under its name on the server, and a first login elsewhere
-  waits 5 s for the other save. That is the 5–6 s between "Log in" and
+  waited 5 s for the other save. That is the 5–6 s between "Log in" and
   the restaurant above.
-- Not looked at: logging out and into a DIFFERENT account in the same
-  browser (the first account's game stays in the browser); a saved game
-  that replaces a staff list that is not empty.
+- Not looked at: a saved game that replaces a staff list that is not
+  empty.
 
 **Not checked:** a real second PC or phone (two Edge profiles on this
 PC stood in for it), a restaurant with a barman or an errand helper,
 staff in the middle of a job at the moment of the login, a slow line,
 live.
+
+### The leftovers (3 Dec 2026)
+
+Page and test scripts only, on local `main`, not pushed.
+
+**(a) The 5 s wait after a first login elsewhere is gone.**
+
+- Cause: the page looks up and sends the account's saved game under
+  the name it kept in the browser, and only "Log in" kept it. A browser
+  that only ever signed up sent the saved game under its key alone, so
+  the next browser waited the full 5 s for the copy under the name
+  before it took the other one.
+- Change: sign-up keeps the name too, and the page asks the server
+  first which account this browser is logged in to; the name in the
+  browser is the second choice (`accountNameForSavedGame` in
+  `v2/src/game/savedGameRules.ts`, 4 new tests). So a browser that
+  signed up on the old page also starts sending the saved game under
+  the name the next time it saves.
+- Measured (local server, real Edge): the saved game was in the page
+  **0.08 s after "Log in"** (`login-elsewhere.mjs`, with the PC at
+  100 %). In three `ways-in.mjs` runs: 0.01, 0.01 and 0.02 s after the
+  login reached the page; 0.55, 0.51 and 0.18 s after the click.
+  Before: 5–7 s. The "Setting up" screen lifted 4.1, 3.5 and 3.5 s
+  after the click (before 6.4–8.3 s); in the browser that had shown
+  the login page before, 2.0, 2.5 and 2.3 s. The server holds the
+  three staff in both copies of the saved game.
+- `npm run test:page`: 116 pass, type check clean.
+- Not covered: an account made on the old page whose first browser has
+  not opened the game since still has no copy under its name, so its
+  first login elsewhere waits 5 s once more.
+
+**(c) `ways-in.mjs` no longer looks for the new restaurant too early.**
+
+- Its wait after "Create account" now asks for a loading screen that
+  ended AFTER the click and for the page to know its restaurant (the
+  old wait was true at once when the first screen had ended more than
+  4 s before the click). `login-elsewhere.mjs` got the same wait.
+- New check, 21 in all: the saved game is in the page within 2 s of
+  the login. It counts from the moment the login reaches the page;
+  the time from the click is printed next to it.
+- A browser folder that Edge still holds when a script ends is tried
+  again at the very end instead of stopping the run; a missing page no
+  longer crashes the report.
+- **Three runs in a row passed 21 of 21** (PC at 33–43 %; new account
+  in 9.7, 3.8 and 3.7 s).
+- Earlier the same night, with the PC at 100 % from other work, runs
+  failed for other reasons, in this order: one run stopped at the
+  locked browser folder (then fixed); then pass, fail, pass (the fail:
+  the page stood still for 6 s between the click and the login, the
+  saved game came 12 ms after the login; the check then counted from
+  the click, now from the login); then pass, fail, pass (the fail:
+  the first picture had not come 60 s after "Create account"). None of
+  them was the old "looked too early" fault. A PC that busy still
+  fails the script; the page stands still for seconds there.
+
+**(b) Two accounts in one browser: tried, goes wrong, not changed.**
+See `two-accounts-one-browser.md`. In short: "Log out" followed by a
+login gives the account a new empty restaurant (a server fault since
+August), and a second account that logs in on the same browser gets
+the first account's staff and saved game. Both wait on Andreas.
 
 ## Not in any option (small, for later)
 
@@ -740,26 +801,35 @@ and write to `ops/loadtime/out/`, which is not in git):
   reopen with the graphics memory emptied, the same account from a new
   browser with its staff in place and still on the server 20 s later,
   the same from a browser that showed the login page before, with the
-  server's saved game still whole after the page saved, a phone-size
+  server's saved game still whole after the page saved, the saved game
+  in the page within 2 s of the login, a phone-size
   sign-up, a picture of the first screen). Prints
-  PASS/FAIL per check, 20 in all. **Local copy only**: it creates two test
+  PASS/FAIL per check, 21 in all. **Local copy only**: it creates two test
   accounts. The test address must serve a build that exposes the game
   to the script: the same build command with
   `$env:NODE_ENV='development'` and `--mode development`, in a second
   temp folder on a second port (e.g. 5191).
 - `node login-elsewhere.mjs <label> <test address> [shell [saved-game
   file]]`: one account with three staff, then a login from a second
-  browser; prints the staff on the page, on the server and in the
+  browser; prints how long after "Log in" the saved game was in the
+  page, and the staff on the page, on the server and in the
   server's saved game at once, 20 s later and after a reload. With
   `shell` the second browser shows the login page first and the saved
   game is read again 3 minutes after the login (about 6 minutes in
   all). **Local copy only**, same test address as `ways-in.mjs`.
+- `node two-accounts.mjs <label> <test address> [relogin]`: one
+  browser used by two accounts one after the other, a new account made
+  in that browser, and one account that logs out and in again (with
+  `relogin` only that last part). Prints the facts at every step and
+  judges nothing (`two-accounts-one-browser.md`). **Local copy only**:
+  it creates up to four test accounts; same test address.
 - `node trace.mjs <label> <address> <seconds> [min ms]`: one load with
   the browser's own trace on. Lists every piece of work longer than
   the minimum (300 ms) with its process and thread: for a stop that
   the profiler only shows as "(program)", such as the graphics process.
 - `node summary.mjs out/<file>.json …`: prints the times.
-- One Edge script at a time (they share one control port).
+- One Edge script at a time (they share one control port). On a PC
+  that is already at 100 % the scripts fail on their own time limits.
 - Local copy: start the throwaway server and publish as in
   `new-restaurant-autoshop.md` ("Test notes for the next local run"),
   build the page from PowerShell with `$env:CB_BASE='/'`,

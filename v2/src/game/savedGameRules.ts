@@ -171,3 +171,24 @@ export function mayWriteBrowserSave(f: BrowserSaveFacts): boolean {
   if (f.holdsOnlyEmptyStart && f.serverHasSavedGame) return false;
   return true;
 }
+
+export interface AccountNameFacts {
+  /** The account the SERVER links to this connection (auth_record), or null
+   * when it links none (logged out, or the account is open elsewhere). */
+  linkedName: string | null | undefined;
+  /** The name the page kept in the browser at the last login or sign-up. */
+  storedName: string | null | undefined;
+}
+
+/** Under which account name does this page look up and send the account's
+ * saved game? The server's word first, the browser's note second, in the
+ * form the server keys by (trimmed, lower case). Null: no account known.
+ *
+ * Until 3 Dec 2026 only the browser's note counted, and only "Log in" wrote
+ * it. An account that signed up and never logged in by hand had no saved game
+ * under its name on the server, so its first login elsewhere waited 5 s for
+ * one that could not come (SpacetimeClient.pollForSavedGameAfterLogin). */
+export function accountNameForSavedGame(f: AccountNameFacts): string | null {
+  const clean = (v: string | null | undefined): string => (typeof v === "string" ? v.trim().toLowerCase() : "");
+  return clean(f.linkedName) || clean(f.storedName) || null;
+}

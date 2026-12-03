@@ -83,7 +83,9 @@ try {
   await waitFor(b.cdp, loginForm, 120000, "login form");
   await sleep(1000);
   await b.cdp.eval(fillAndSubmit("signup", "Create account"));
-  await waitFor(b.cdp, veilSettled, 60000, "restaurant after sign-up");
+  // Not veilSettled alone: on a slow PC the page's first "Setting up" screen
+  // ended more than 4 s before the click, and that is true at once.
+  await waitFor(b.cdp, `(() => { const e = window.__cozyBistro3D, m = window.__cbm; const last = m && m.veils[m.veils.length - 1]; return !!e && e.cloud.getMyRestaurantId() != null && !!last && last[1] != null && last[1] > m.marks.submit && ${veilSettled}; })()`, 60000, "restaurant after sign-up");
   for (const role of ['chef', 'waiter', 'waiter']) { await b.cdp.eval(`window.__cozyBistro3D.game.hireStaff('${role}')`); await sleep(4000); }
   await sleep(20000);
   await b.cdp.eval(`(() => { const e = window.__cozyBistro3D; try { e.saver && e.saver.saveNow(); } catch {} try { e.cloud.cloudSaveNow(); } catch {} return true; })()`);
@@ -134,6 +136,9 @@ try {
   console.log("B at once: members", JSON.stringify(out.atOnce.members), "server", out.atOnce.server.length, "saved game", JSON.stringify(out.atOnce.saved));
   console.log("B 20 s later: members", JSON.stringify(out.later.members), "server", JSON.stringify(out.later.server), "saved game", JSON.stringify(out.later.saved));
   console.log("submit at", out.later.marks.submit, "veils", JSON.stringify(out.later.veils));
+  { const took = out.later.keep.find(l => /applied cloud save in-place/.test(l[2]));
+    out.savedGameSeconds = took ? +((took[0] - out.later.marks.submit) / 1000).toFixed(2) : null;
+    console.log("B saved game in the page", out.savedGameSeconds, "s after 'Log in'"); }
   for (const l of out.later.keep) console.log(l[0], l[1], l[2]);
   // A picture with the dialogs out of the way.
   for (let i = 0; i < 6; i++) {

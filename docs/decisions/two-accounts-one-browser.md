@@ -1,0 +1,204 @@
+# "Log out", and a second account in the same browser
+
+Tried on 3 Dec 2026 (STATUS Next #6, part b). **Nothing was changed.**
+Two faults were found; both lose a player's restaurant, and fixing
+either one is a choice for Andreas. The two questions are below, each
+with its options.
+
+## The short answer
+
+1. **Whoever presses "Log out" loses their restaurant.** At the next
+   login the account gets a brand-new empty restaurant with $10,000.
+   The old one stays on the server, owned by nobody. This is in the
+   server and has been there since August; no second account is needed.
+2. **A second account that logs in on the same browser gets the first
+   account's game mixed into its own**: the other player's staff list,
+   its own staff removed from the server, and its saved game replaced.
+3. Small: a brand-new account made in a browser somebody played in
+   gets no tutorial.
+
+Players who never press "Log out" and never share a browser are not
+touched by any of this. A login from a second PC or phone works (that
+is the path fixed on 2 and 3 Dec).
+
+## How it was tried
+
+Throwaway local server, real Edge, the page as it is on local `main`.
+Script: `node ops/loadtime/two-accounts.mjs <label> <test address>`
+(it prints the facts at every step and judges nothing).
+
+- Account Y: made in its own browser, one chef, $9,920. Browser closed.
+- Account X: made in browser P, a chef and two waiters, $9,770.
+- In P: "→ Log out" (the button under "👤 ACCOUNT"), then log in as
+  Y; later log out and log in as X again; later log out and sign up a
+  new account Z.
+- Account W, alone in its own browser, one chef: "Log out", then log
+  in again as W. This is the clean check of fault 1.
+
+## What happened
+
+### 1. Log out, log in again: a new empty restaurant
+
+Account W before: restaurant 24, one chef, $9,920, saved on the server.
+After "Log out" and a login with the same name and password, same
+browser: **restaurant 25, no staff, $10,000**. Twenty seconds later the
+account's saved game on the server was the empty one too. Picture:
+`loading-shots/log-out-and-in-again-new-empty-restaurant.jpg`.
+The button's own question says the opposite: "Your restaurant and
+progress stay on the server — you can log back in with the same
+username + password anytime."
+The same happened to X (restaurant 21 → 22). Read on the local server
+afterwards: restaurant 21 still exists with its staff, its owner is a
+key no browser holds any more.
+
+**Why.** The server knows each browser by a key. "Log out" makes the
+server forget which key the account had, and the page throws its key
+away. A login then arrives with a new key. Normally the server moves
+the restaurant, the plot and the saved game from the old key to the
+new one; after a logout it has no old key to move from
+(`v2/spacetime/src/reducers/auth.rs`: `logout` blanks the key,
+`transfer_identity_resources` stops when the old key is blank). The
+page sees an account without a restaurant and makes a new one.
+
+By the code it makes no difference whether the next login is on the
+same browser or another one; only the same browser was tried. This
+code has not changed since 11 Aug 2026 (`773f317`), so live has it.
+**Not tried on live.** It was seen once before, on 2 Dec, in a tangled
+run (`drinks-without-barman.md`, "Seen on the way", point 4).
+
+### 2. Another account logs in on the same browser
+
+Y logged in on browser P, where X had played:
+
+- Y was in its own restaurant (20) with its own money ($9,920). Right.
+- The Staff list and the room showed **X's chef and two waiters**.
+  Picture: `loading-shots/other-account-same-browser-wrong-staff.jpg`.
+- **Y's own chef was removed from the server** in the first seconds
+  (the page's clean-up took him for a leftover: he is not on the list
+  the page holds). From then on nobody worked in Y's restaurant on the
+  server: three figures on screen, no staff behind them.
+- After the page saved, **Y's saved game on the server was X's game**
+  (X's three staff, tutorial marked as finished). A reload showed the
+  same.
+- X's own saved game was not touched by this step.
+
+**Why.** The browser keeps one saved game, and it does not say whose
+it is. The rule from 3 Dec is "a browser with a real game keeps it"
+(`savedGameRules.takeAccountsSavedGame`); the page cannot tell that the
+real game belongs to somebody else. Money and the restaurant itself
+are kept by the server per account, so those stayed right. The 2 Dec
+note (point 5 in the same list) saw the furniture and menu carried
+over the same way.
+
+### 3. A new account in a used browser
+
+Z, signed up in browser P after the others: a clean empty restaurant,
+$10,000, no staff. But the page kept "tutorial finished" and the game
+clock from the game that was in the browser, so Z got no tutorial.
+
+## Question 1: "Log out" loses the restaurant. What to do?
+
+**A. Fix it in the server (recommended).**
+- What it is: at "Log out" the server keeps a note of the key the
+  account had. At the next login it moves the restaurant, plot, staff
+  and saved game from that key, exactly as it already does for a login
+  from another PC.
+- For players: "Log out" becomes safe, on every browser and also for
+  anyone still on an old copy of the page.
+- Cost and risk: about one session. It changes the server (one new
+  field on the account, added the safe way, and the login step), so it
+  needs tests and goes live with a server publish, like Next #2.
+  A login is the most sensitive step there is, so it gets the full
+  set of tests and a run on a local server first.
+- Undo: yes, publish the old login step again; the new field stays
+  and does no harm.
+- Does not bring back a restaurant already lost this way. On live only
+  two accounts exist; whether either has logged out can be read from
+  the database without changing anything (not done: it needs the
+  tunnel to the live server).
+
+**B. Change only the page.**
+- What it is: "Log out" throws the browser's key away and does NOT
+  tell the server. The next login is then, for the server, a login
+  from another browser, which moves everything (the path checked by
+  `ways-in.mjs`).
+- For players: the same result as A on the new page.
+- Cost and risk: under one session, no server change, goes live with
+  the next page push. The server still believes the account is open
+  on the thrown-away key; nobody holds that key, but it is a weaker
+  log out than today's. A player on an old copy of the page, or one
+  who already logged out, still loses the restaurant. **Not tried.**
+- Undo: yes, one commit on the page.
+
+**C. Leave it, or hide the "Log out" button until it is fixed.**
+- Hiding costs minutes and can be undone at once, but a player on a
+  shared PC can no longer log out. Leaving it means the next tester
+  who presses "Log out" loses everything they built.
+
+Recommended: **A**, built and tested before the live publish of
+Next #2 so both go out together. B only if you want it without
+touching the server.
+
+## Question 2: another account's game from the same browser. What to do?
+
+**A. The browser's saved game remembers whose it is (recommended).**
+- What it is: the page writes the account's name into the saved game
+  it keeps in the browser. At a login, a game with another account's
+  name counts as "not mine": the page takes the account's own saved
+  game from the server, as a new browser does. A saved game from
+  before this change has no name; it goes to whoever logs in first,
+  as today.
+- For players: two people can share one PC or phone without spoiling
+  each other's restaurant. It also gives a new account its tutorial
+  (point 3).
+- Cost and risk: about one session, page only, as rules with tests
+  next to the ones from 3 Dec. It changes which saved game wins in
+  one case, which is why it is your call. When the second account
+  logs in, the first account's copy in the browser is dropped; its
+  game on the server stays, so at most the last minute or so of play
+  that had not reached the server is lost.
+- Undo: yes, one commit on the page.
+
+**B. "Log out" empties the browser's saved game.**
+- What it is: pressing "Log out" also deletes the game kept in the
+  browser.
+- For players: covers the usual case (log out, then somebody else logs
+  in). Does not cover a browser where the first player never pressed
+  "Log out" (the login page also comes up when the account was opened
+  somewhere else).
+- Cost and risk: about half a session, page only. The same "last
+  minute" can be lost.
+- Undo: yes.
+
+**C. Leave it.**
+- It only happens when two accounts use one browser. Today that is
+  mostly you, when you test with a second account next to `dunnin`:
+  use a private window or another browser for the second account
+  until this is fixed.
+
+Recommended: **A**. If question 1 is fixed with A or B first, this one
+is the smaller of the two.
+
+## Not checked
+
+- Live and staging (local server only).
+- Fault 1 with the next login on a DIFFERENT browser (same by the
+  code).
+- A restaurant with furniture bought, a menu changed, a barman or an
+  errand helper; phone size.
+- Whether the account that owns nothing after fault 1 can be given its
+  old restaurant back by hand.
+
+## For whoever builds it
+
+- Server: `auth_record` would get the last key as a new column,
+  appended LAST with `#[default(...)]` (CLAUDE.md, Gotchas);
+  `logout` keeps it, `login` hands it to
+  `transfer_identity_resources`. Rules and tests in
+  `v2/spacetime/rules-tests/`.
+- Page: `v2/src/game/savedGameRules.ts` already has the account's
+  name for the saved game (`accountNameForSavedGame`, server's word
+  first). Do not undo `takeAccountsSavedGame` or `staffRosterRules.ts`;
+  add the "whose game is this" fact to them.
+- Run `two-accounts.mjs` before and after; add `relogin` as the third
+  argument for the log-out check alone.

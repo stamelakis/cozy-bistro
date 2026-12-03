@@ -14,8 +14,9 @@
 //     restaurant…" screen lifted: nobody may be seen walking in.
 //  B. the same account logs in from a brand-new browser profile (the "old
 //     player stranded on pick a building" case): same restaurant, same staff,
-//     every staff figure in place when the screen lifts, and the server
-//     still has all of them 20 s later (the "staff missing after a login
+//     the saved game in the page within 2 s of the login, every staff
+//     figure in place when the screen lifts, and the server still has all
+//     of them 20 s later (the "staff missing after a login
 //     from another browser" case).
 //  B2. the same account logs in from a browser that showed the login page
 //     before and holds the empty game an older page left there: a logged-out
@@ -28,7 +29,7 @@ import { readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync, statSync }
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
-import { launch, sleep } from "./cdp.mjs";
+import { launch, sleep, removeProfile } from "./cdp.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const [label, devUrl, url] = process.argv.slice(2);
@@ -51,6 +52,13 @@ const freshPage = "!window.__old && !!window.__cbm";
 async function reload(cdp) { await cdp.eval("window.__old = true"); await cdp.send("Page.reload", {}); await waitFor(cdp, freshPage, 30000, "the reloaded page"); }
 const loginForm = "!!(window.__cbm && window.__cbm.marks.loginFormVisible)";
 const veilSettled = `(() => { const m = window.__cbm; if (!m || !m.marks.canvas) return false; const v = m.veils; const last = v[v.length - 1]; return !!last && last[1] != null && performance.now() - last[1] > 4000; })()`;
+// After a click on "Create account": the "Setting up" screen that came AFTER
+// the click has been gone for 4 s. veilSettled alone is true at once when the
+// page's first such screen ended more than 4 s before the click (a slow PC),
+// and the script then looked for a restaurant that did not exist yet.
+const settledAfterSubmit = `(() => { const m = window.__cbm; if (!m || m.marks.submit == null) return false; const v = m.veils; const last = v[v.length - 1]; return !!last && last[1] != null && last[1] > m.marks.submit && performance.now() - last[1] > 4000; })()`;
+// The same, and the page knows its new restaurant (development build only).
+const newRestaurantSettled = `(() => { const e = window.__cozyBistro3D; return !!e && e.cloud.getMyRestaurantId() != null && ${settledAfterSubmit}; })()`;
 const fillAndSubmit = (tab, button) => `(() => {
   document.querySelector('button[data-tab-id="${tab}"]').click();
   const ins = [...document.querySelectorAll('input')].filter(i => i.offsetParent !== null && (i.type === 'text' || i.type === 'password'));
@@ -93,6 +101,12 @@ const STATE = `JSON.stringify((() => {
       return { account: ids(u ? e.cloud.getAccountSave(u) : null), player: ids(e.cloud.identity ? e.cloud.getPlayerSave(e.cloud.identity) : null) };
     })() : null,
     marks: m && m.marks, veils: m && m.veils, trace: window.__staffTrace || [],
+    // The page's longest stand-stills (ms between two frames), to tell a busy PC from a fault.
+    longestGaps: m ? m.gaps.map(g => g[1]).sort((x, y) => y - x).slice(0, 3) : null,
+    // When the account's saved game was put into the page (the page's own log line).
+    savedGameAt: m ? (m.log.find(l => /applied cloud save in-place/.test(l[2])) || [null])[0] : null,
+    // When the server's answer to the login reached the page (the page finds the account's restaurant).
+    loginLandedAt: m ? (m.log.find(l => /restaurant [^ ]+ resolved via re-scan/.test(l[2])) || [null])[0] : null,
     log: m ? m.log.filter(l => /auto-claim|BuildingPick|restaurant .* (arrived|resolved)|season-reset|hydrateFromCloud|\\[Load\\]|error/i.test(l[2])) : [],
     tail: m ? m.log.slice(-40) : [],
     pickModal: !![...document.querySelectorAll('*')].find(el => /PICK YOUR BUILDING/.test(el.textContent || '') && el.children.length === 0),
@@ -119,6 +133,9 @@ function staffAfterLift(state) {
   return out;
 }
 function judge(name, state, before) {
+  // A page that never came up (no game on it after the wait): a FAIL with
+  // what is known, not a script that stops without its report.
+  if (!state.members || !state.server || !state.marks) { check(name + ": the page came up", false, { restaurantId: state.restaurantId, marks: state.marks ?? null, veils: state.veils ?? null }); return; }
   const a = staffAfterLift(state);
   const sameStaff = before ? JSON.stringify(state.members.map(m => m[0]).sort()) === JSON.stringify(before.members.map(m => m[0]).sort()) : true;
   // An idle staff member stands still; one the server has at work may walk
@@ -151,9 +168,10 @@ try {
   await waitFor(b.cdp, loginForm, 120000, "login form");
   await sleep(1000);
   await b.cdp.eval(fillAndSubmit("signup", "Create account"));
-  const inGame = await waitFor(b.cdp, veilSettled, 60000, "restaurant after sign-up");
+  const inGame = await waitFor(b.cdp, newRestaurantSettled, 60000, "restaurant after sign-up");
   const s0 = JSON.parse(await b.cdp.eval(STATE));
-  check("A new account gets in", inGame && s0.restaurantId !== "null" && !s0.pickModal, { restaurantId: s0.restaurantId, secondsAfterButton: s0.veils.length ? +((s0.veils[s0.veils.length - 1][1] - s0.marks.submit) / 1000).toFixed(2) : null });
+  const lastVeil = s0.veils[s0.veils.length - 1];
+  check("A new account gets in", inGame && s0.restaurantId !== "null" && !s0.pickModal, { restaurantId: s0.restaurantId, secondsAfterButton: lastVeil && lastVeil[1] != null ? +((lastVeil[1] - s0.marks.submit) / 1000).toFixed(2) : "screen still up", longestStandStillMs: s0.longestGaps });
   for (const role of ['chef', 'waiter', 'waiter']) { await b.cdp.eval(`window.__cozyBistro3D.game.hireStaff('${role}')`); await sleep(4000); }
   const hired = await b.cdp.eval(`['chef','waiter'].map(r => window.__cozyBistro3D.game.staff.getMembers(r).length)`);
   await sleep(20000); // figures load, the page registers them with the server, they walk to their places
@@ -179,7 +197,7 @@ try {
   await sleep(1000);
   judge("A reopen, graphics memory empty", JSON.parse(await b.cdp.eval(STATE)), before);
 } finally { await b.close(); }
-rmSync(dirA, { recursive: true, force: true });
+removeProfile(dirA);
 
 // ---- B. the same account from a brand-new browser -----------------------
 const dirB = join(here, "edge-profile-" + label + "-b");
@@ -205,6 +223,18 @@ try {
   const absent = lift.lifted ? lift.staff.filter(x => x.atLift[0] == null || (x.serverState === "idle" && x.movedIn3s > 0.5) || (x.fromServerPlace != null && x.fromServerPlace > 1.5)) : [{ note: "screen never lifted" }];
   check("B old account, new browser: staff in place when the screen lifts", lift.lifted && lift.staff.length === 3 && absent.length === 0, lift);
   const firstStaff = s.trace.find(t => t[2].some(r => r[2] != null));
+  // The account signed up in browser A and never logged in by hand. Until
+  // 3 Dec 2026 sign-up did not keep the account's name, so no saved game was
+  // written under it and this login waited 5 s before it took the other copy.
+  // Counted from the moment the server's answer to the login reached the
+  // page: on a busy PC a new browser's page can stand still for seconds
+  // between the click and that answer (5.9 s in one run), which is not this
+  // wait. The time from the click is in the details.
+  const firstOnList = s.trace.find(t => t[2].length > 0);
+  const gameAt = s.savedGameAt ?? (firstOnList ? firstOnList[0] : null);
+  const from = s.loginLandedAt ?? s.marks.submit;
+  const seconds = (a) => gameAt != null && a != null ? +((gameAt - a) / 1000).toFixed(2) : null;
+  check("B old account, new browser: the saved game is in the page within 2 s of the login", seconds(from) != null && seconds(from) < 2, { secondsAfterLoginLanded: seconds(s.loginLandedAt), secondsAfterClick: seconds(s.marks.submit), savedGameUnderAccountName: s.saved.account != null });
   await sleep(20000);
   const later = JSON.parse(await b.cdp.eval(STATE));
   const ids = rows => JSON.stringify(rows.map(r => r[0]).sort());
@@ -276,7 +306,7 @@ try {
   check("C phone-size visitor sees the login form", form && c0.mobile, c0);
   // A second test account for the phone.
   await b.cdp.eval(fillAndSubmit("signup", "Create account").replace(JSON.stringify(user), JSON.stringify(user + "p")));
-  const inGame = await waitFor(b.cdp, veilSettled, 60000, "restaurant after sign-up (phone)");
+  const inGame = await waitFor(b.cdp, `!document.querySelector('input[type=password]') && ${settledAfterSubmit}`, 60000, "restaurant after sign-up (phone)");
   await sleep(1500);
   const c1 = JSON.parse(await b.cdp.eval(`JSON.stringify({ marks: window.__cbm.marks, veils: window.__cbm.veils, formGone: !document.querySelector('input[type=password]'), bars: [...document.querySelectorAll('[class*="cb-mobile"]')].filter(el => el.offsetParent !== null || getComputedStyle(el).position === 'fixed').map(el => el.className).slice(0, 8), errors: window.__cbm.log.filter(l => l[1] === 'error').map(l => l[2]).slice(0, 5) })`));
   check("C phone-size new account gets in", inGame && c1.formGone, { secondsAfterButton: c1.veils.length ? +((c1.veils[c1.veils.length - 1][1] - c1.marks.submit) / 1000).toFixed(2) : null, bars: c1.bars, errors: c1.errors });

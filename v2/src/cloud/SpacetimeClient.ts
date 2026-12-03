@@ -19,7 +19,7 @@
 import type { Game } from "../game/Game";
 import { HOLIDAY_EVENT_ID, HOLIDAY_UNAVAILABLE, isHolidayOn, type HolidayState } from "../game/HolidayEvent";
 import type { SaveSystem } from "../game/SaveSystem";
-import { holdsOnlyEmptyStart, sendToServerStep, takeAccountsSavedGame } from "../game/savedGameRules";
+import { accountNameForSavedGame, holdsOnlyEmptyStart, sendToServerStep, takeAccountsSavedGame } from "../game/savedGameRules";
 import type { SaveGameState } from "../data/types";
 
 /** Public shape of one placed_furniture row as seen by client
@@ -587,19 +587,11 @@ export class SpacetimeClient {
   }
 
   /** The saved game the server holds for the account this browser is logged
-   * in as. Unlike getCanonicalSave it asks the SERVER which account that is
-   * (auth_record) before it falls back on the name kept in the browser: that
-   * name is written a moment after the login lands, and sign-up never writes
-   * it at all. */
+   * in as: the copy under the account's name, else the one under this
+   * browser's identity. */
   private savedGameOfMyAccount(): { data: string; dayNumber: number; luxuryTier: number } | null {
     if (!this.conn || !this.identity) return null;
-    let username: string | null = null;
-    try {
-      for (const a of this.conn.db.auth_record.iter()) {
-        if (identityEquals(a.identity, this.identity)) { username = a.username; break; }
-      }
-    } catch { /* table not wired yet */ }
-    username = username ?? this.myUsername();
+    const username = this.myUsername();
     if (username) {
       const acct = this.getAccountSave(username);
       if (acct && acct.data) return acct;
@@ -4347,13 +4339,22 @@ export class SpacetimeClient {
     return null;
   }
 
-  /** The username the player logged in as (persisted, lowercased to match the
-   * server's account_save key). Null if never logged in on this device. */
+  /** The account name the saved game is kept under (lowercased to match the
+   * server's account_save key): the account the SERVER links to this
+   * connection, else the name kept in the browser at the last login or
+   * sign-up. Null when neither is known. Rule: savedGameRules.ts. */
   private myUsername(): string | null {
+    let linkedName: string | null = null;
     try {
-      const u = localStorage.getItem("cozy-bistro.username");
-      return u ? u.trim().toLowerCase() : null;
-    } catch { return null; }
+      if (this.conn && this.identity) {
+        for (const a of this.conn.db.auth_record.iter()) {
+          if (identityEquals(a.identity, this.identity)) { linkedName = a.username; break; }
+        }
+      }
+    } catch { /* table not wired yet */ }
+    let storedName: string | null = null;
+    try { storedName = localStorage.getItem("cozy-bistro.username"); } catch { /* private mode */ }
+    return accountNameForSavedGame({ linkedName, storedName });
   }
 
   /** The ACCOUNT-keyed canonical save (account_save) for a username — stable
@@ -4460,6 +4461,11 @@ export class SpacetimeClient {
     // Same race fix as login() — the auth_record insert needs to
     // round-trip via subscription before isAuthenticated() returns true.
     await this.waitForAuthRecord();
+    // Keep the account name in the browser, as login() does: the saved game
+    // is kept on the server under this name (account_save), and a login from
+    // another browser looks for it there first. Without it that login waited
+    // 5 s for a saved game that was never written (measured 3 Dec 2026).
+    try { localStorage.setItem("cozy-bistro.username", username); } catch { /* ignore */ }
   }
 
   /** Poll the local auth_record cache for up to AUTH_WAIT_TIMEOUT_MS

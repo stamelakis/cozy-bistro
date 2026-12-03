@@ -25,8 +25,7 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
    The names match only for a build made in PowerShell (in Git Bash `CB_BASE='/'`
    arrives as `C:/Program Files/Git/`). Also check by content: the served
    file's `Last-Modified` and a string new in the change.
-4. Pages builds BOTH branches on any push; concurrent pushes cancel the first
-   run — watch the LATEST run.
+4. Pages builds BOTH branches on any push; concurrent pushes cancel the first run — watch the LATEST run.
 5. Pages deploys a commit only ONCE. Pushing `main` and later `main:staging`
    at the same commit makes a second run that reports success and changes
    nothing (seen 2026-11-23). So push both in one command, and check the staging
@@ -82,7 +81,8 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
   after a login rebuilds the figures (`game/staffRosterRules.ts`, tested). Rejected: the fresh-start flag.
 - **An empty game nobody played is not a saved game (2026-12-03):** a logged-out page saves nothing; a page
   that still holds only its empty start takes the account's saved game, whatever its size, and never sends its
-  own over one (`game/savedGameRules.ts`, tested). Rejected: "no save in the browser = new", a check only when sending.
+  own over one. The account's name for the saved game is the server's link first, the browser's note second
+  (`game/savedGameRules.ts`, tested). Rejected: "no save in the browser = new", a check only when sending.
 - **Money rules are pure functions with tests (guest wishes, 2026-11-23):** `wish_rules.rs` decides and
   returns "what to write"; `restaurant_sim.rs` only reads rows and applies it. The $60-a-game-day ceiling
   comes from the pause (min 120 s) stamped on EVERY wish event in `restaurant.last_wish_micros`; change a

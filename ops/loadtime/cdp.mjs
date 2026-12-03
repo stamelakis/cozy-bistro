@@ -136,10 +136,26 @@ export async function launch(profileDir, { port = 9333, extra = [], keep = false
     await sleep(1500);
     try { proc.kill(); } catch { /* gone */ }
     await sleep(500);
-    if (!keep) try { rmSync(profileDir, { recursive: true, force: true }); } catch { /* files still locked: removed later */ }
+    if (!keep) removeProfile(profileDir);
   };
   return { cdp, close, proc };
 }
+
+// Delete a throwaway Edge profile. An Edge that is still shutting down holds
+// its files for a while (half a minute on a busy PC), so a profile that cannot
+// go now is tried again when the script ends. It must never stop a run (it
+// did, 3 Dec 2026: EPERM in the middle of ways-in.mjs).
+const lockedProfiles = new Set();
+export function removeProfile(profileDir) {
+  try { rmSync(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); lockedProfiles.delete(profileDir); return true; }
+  catch { lockedProfiles.add(profileDir); return false; }
+}
+process.on("exit", () => {
+  for (const dir of lockedProfiles) {
+    try { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); }
+    catch { console.log("could not delete", dir, "(still in use): delete it by hand"); }
+  }
+});
 
 export function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   isUntouchedEmptyGame, holdsOnlyEmptyStart, takeAccountsSavedGame,
-  sendToServerStep, mayWriteBrowserSave,
+  sendToServerStep, mayWriteBrowserSave, accountNameForSavedGame,
 } from "../src/game/savedGameRules.ts";
 
 const both = [true, false];
@@ -226,4 +226,25 @@ test("failure: logged in, the account's saved game never came in: the empty game
 
 test("a new account before its first save reaches the server: the browser's copy is written", () => {
   assert.equal(mayWriteBrowserSave({ ...WRITE, holdsOnlyEmptyStart: true, serverHasSavedGame: false }), true);
+});
+
+// ---- Under which account name is the saved game kept? ----------------------
+
+test("right after a sign-up the browser holds no name: the server's link gives it", () => {
+  assert.equal(accountNameForSavedGame({ linkedName: "Maria", storedName: null }), "maria");
+  assert.equal(accountNameForSavedGame({ linkedName: "maria", storedName: undefined }), "maria");
+});
+
+test("the server's link wins over an older name left in the browser", () => {
+  assert.equal(accountNameForSavedGame({ linkedName: "nikos", storedName: "maria" }), "nikos");
+});
+
+test("no link (the account is open elsewhere, or the answer has not come): the browser's name", () => {
+  assert.equal(accountNameForSavedGame({ linkedName: null, storedName: " Maria " }), "maria");
+  assert.equal(accountNameForSavedGame({ linkedName: "", storedName: "maria" }), "maria");
+});
+
+test("logged out and nothing kept: no account name, so nothing is looked up or sent under one", () => {
+  assert.equal(accountNameForSavedGame({ linkedName: null, storedName: null }), null);
+  assert.equal(accountNameForSavedGame({ linkedName: "  ", storedName: "" }), null);
 });
