@@ -8,7 +8,8 @@ with its options.
 **Chosen by Andreas on 3 Dec 2026: 1A and 2A** (the server fix for
 "Log out"; the browser's saved game remembers whose it is). He approved
 the two "done when" lines under "Chosen: 1A and 2A" the same day.
-Nothing is built yet.
+**1A is built and tried on a local server (3 Dec, "1A, built and
+tried" at the end); it is NOT on staging or live.** 2A is not built.
 
 ## The short answer
 
@@ -247,3 +248,88 @@ when:
   add the "whose game is this" fact to them.
 - Run `two-accounts.mjs` before and after; add `relogin` as the third
   argument for the log-out check alone.
+
+## 1A, built and tried (3 Dec 2026)
+
+**On local `main` only** (`b659ba1`, not pushed). Not on staging, not
+on live: that needs Andreas's OK and goes with the publish of STATUS
+Next #2.
+
+**What was built.**
+- The account keeps one more field, the key it logged out on
+  (`auth_record.logged_out_identity`, added last, empty by default).
+  "Log out" writes the key there. A login moves the restaurant, plot,
+  saved game and achievements from the key the account is open on, or
+  else from the key it logged out on. Staff go with the restaurant.
+- Who may log in or sign up where is now decided in one small rule
+  file, `v2/spacetime/src/login_rules.rs`, with 22 tests. The login's
+  answers to the player are word for word the old ones.
+- **One new refusal.** While an account is logged out, its restaurant
+  still sits on the key it left. If another account could log in or
+  sign up on that same key, it would own that restaurant. So the
+  server says no: "Another account logged out in this browser tab.
+  Reload the page, then try again." The page throws its key away at
+  every log out, so a player only meets this in a second tab that was
+  open during the log out; a reload gets a fresh key.
+
+**The tests.** `npm run test:server`: 78 pass (22 new). They cover the
+five cases of the "done when" line and more (a banned account moves
+nothing; two accounts taking turns on one browser each keep their
+own). Checked that they bite: with the remembered key taken out, 6
+fail; with the new refusal taken out, 2 fail.
+
+**On a local server, real Edge**
+(`two-accounts.mjs <label> <address> relogin`, which now also logs in
+on a second browser):
+
+| | Start | After "Log out" + login, same browser | After "Log out" + login, second browser |
+|---|---|---|---|
+| Before the fix | restaurant 1, chef, $9,920 | restaurant 2, no staff, $10,000 | restaurant 3, no staff, $10,000 |
+| After the fix | restaurant 4, chef, $9,920 | restaurant 4, chef, $9,920 | restaurant 4, chef, $9,920 |
+
+After the fix the chef was on the page, as a figure in the room, on
+the server and in the account's saved game on the server at every
+step, also 20 s later. The plot stayed the restaurant's.
+
+**The upgrade.** The new server was published on top of the old one's
+database on the local server: the account that existed kept its row,
+the new field came out empty. The publish warns "All clients will be
+disconnected due to breaking schema changes", as every such change
+does.
+
+**Asked the server directly (9 calls, no page).** A log out stores the
+key. A new account on that key: refused. Another account's login on
+that key: refused. A wrong password: refused, nothing changed. The
+right password from a fresh key: the restaurant moves and the stored
+key is cleared. After that the old key is free for a new account.
+
+**`ways-in.mjs`: 21 of 21 pass. `/security-review` of `b659ba1`: no
+findings in this change.** It named three things that were there
+before and are not part of this work:
+1. **The account table can be read by every page, and it holds the
+   scrambled passwords** (a salt and one SHA-256 pass). Anyone can
+   download them and try guesses offline. The real passwords are not
+   in it, but weak ones can be found this way. Needs a decision: it
+   is a change to the login and the data.
+2. Who is admin is readable too, and the admin is whoever first signed
+   up as `dunnin` on a database (done on live and staging).
+3. The login says "No account with that username" or "Wrong password":
+   that tells an outsider which names exist. Small.
+
+**Not checked, and limits.**
+- Live and staging. A real second PC or phone (two Edge profiles on
+  one PC stood in).
+- An account that logged out BEFORE this is live is not healed: the
+  server never kept its key. Its old restaurant is still on the
+  server, owned by a key nobody holds.
+- The admin's "delete restaurant" and "ban" look only at the key an
+  account is open on, so they do not find a logged-out account's
+  restaurant. That was so before as well.
+- The second-tab refusal was tried through direct calls, not in two
+  real tabs.
+
+**Going live (with Next #2).** Publish the server, then make the
+page's generated files anew and push the page right after it; the
+generated files are NOT in `b659ba1` and must not reach `main`
+earlier. Afterwards, on live: one test account, "Log out", log in,
+same restaurant.

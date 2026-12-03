@@ -83,31 +83,32 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
   that still holds only its empty start takes the account's saved game, whatever its size, and never sends its
   own over one. The account's name for the saved game is the server's link first, the browser's note second
   (`game/savedGameRules.ts`, tested). Rejected: "no save in the browser = new", a check only when sending.
+- **A log out remembers the account's key; only the account's own login moves its restaurant (2026-12-03):**
+  `logout` keeps the key in `auth_record.logged_out_identity`, `login` moves restaurant, plot and saved game from
+  it. While an account is logged out, no other account may log in or sign up on that key (it still owns the
+  restaurant). Rules + tests: `login_rules.rs`. Rejected: a page-only log out (old pages still lose the
+  restaurant), blanking the key (the bug). `docs/decisions/two-accounts-one-browser.md`.
 - **Money rules are pure functions with tests (guest wishes, 2026-11-23):** `wish_rules.rs` decides and
   returns "what to write"; `restaurant_sim.rs` only reads rows and applies it. The $60-a-game-day ceiling
   comes from the pause (min 120 s) stamped on EVERY wish event in `restaurant.last_wish_micros`; change a
   number there and a test fails. Rejected: rules inline in the reducers (untestable on the PC), a per-day
   counter (a second thing to reset).
-- **Page code for a new server field goes in as "may be missing" first
-  (guest wishes, 2026-11-23):** an optional type for the new columns and a
-  cast for the new reducers let the page build with bindings from before AND
-  after the schema change, so it can sit on `main` while the regenerated
-  bindings wait for the server publish. Rejected: committing the bindings early
-  (a push would break the live page). Optional types come out once both are live (`520a41c`).
-- **Holiday event = a date check + a username-keyed table (Christmas
-  2026):** on between fixed UTC dates or while the admin test switch's "on
-  until" is in the future; progress in `holiday_progress` by username (identity
-  changes per device; resets must not take the keepsake). Rejected: a
-  scheduled start/stop job (bootstrap to forget), keepsake as an achievement
-  (wiped by resets), a money prize. Code says "holiday", never "season" (= the reset cycle).
+- **Page code for a new server field goes in as "may be missing" first (guest wishes, 2026-11-23):**
+  an optional type for the new columns and a cast for the new reducers let the page build with bindings
+  from before AND after the schema change, so it can sit on `main` while the regenerated bindings wait
+  for the server publish. Rejected: committing the bindings early (a push would break the live page).
+  Optional types come out once both are live (`520a41c`).
+- **Holiday event = a date check + a username-keyed table (Christmas 2026):** on between fixed UTC
+  dates or while the admin test switch's "on until" is in the future; progress in `holiday_progress` by
+  username (identity changes per device; resets must not take the keepsake). Rejected: a scheduled
+  start/stop job (bootstrap to forget), keepsake as an achievement (wiped by resets), a money prize.
+  Code says "holiday", never "season" (= the reset cycle).
 - **Lives at `C:\Users\andre\Restaurant Game`, outside OneDrive (since 2026-11-22):**
   OneDrive couldn't sync code projects (3,607 sync problems). Backup is git + GitHub. Don't move it back.
-- **Backend is self-hosted with a nightly prune and a hard disk cap
-  (2026-11-22).** SpacetimeDB's log never shrinks by itself; that filled the
-  previous host and the database was deleted without a backup. Rejected:
-  Maincloud (ticks cost ~$25/month), running without pruning, pruning a
-  database that isn't healthy (lost the lab database). Rules that must stay:
-  `ops/backend/README.md` "Why it is built this way".
+- **Backend is self-hosted with a nightly prune and a hard disk cap (2026-11-22).** SpacetimeDB's log
+  never shrinks by itself; that filled the previous host and the database was deleted without a backup.
+  Rejected: Maincloud (ticks cost ~$25/month), running without pruning, pruning a database that isn't
+  healthy (lost the lab database). Rules that must stay: `ops/backend/README.md` "Why it is built this way".
 - **New restaurants: Auto-shop ON, doors CLOSED (2026-12-02):** the
   tutorial's `first-guest` step opens them, Skip before it too; a save
   without the door flag counts as open. Rejected: Auto-shop off until the
@@ -127,12 +128,11 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
   ticket creation (both paths), idempotent by CSV length; client reserve/
   settle/mirror fully gated off under isServerSim("dishware"). Tier-0 CSV
   entries are positional sentinels — skip in place, never filter.
-- **PC GUI = one top bar (…57b7e6c):** TopStrip zones (nav left / labeled tile
-  rows center / timers+bell right / floor tab below); Build, Recipe Menu,
-  Chat, Players start HIDDEN and toggle as bar-anchored dropdowns
-  (Engine.toggleDock). Desktop hides sidebar .cb-hud-buttons; mobile hides the
-  dock and keeps ALL its old layouts via `position:fixed !important`
-  overrides on .cb-floorsel/.cb-cameracontrols — never break those overrides.
+- **PC GUI = one top bar (…57b7e6c):** TopStrip zones (nav left / labeled tile rows center /
+  timers+bell right / floor tab below); Build, Recipe Menu, Chat, Players start HIDDEN and toggle as
+  bar-anchored dropdowns (Engine.toggleDock). Desktop hides sidebar .cb-hud-buttons; mobile hides the
+  dock and keeps ALL its old layouts via `position:fixed !important` overrides on
+  .cb-floorsel/.cb-cameracontrols — never break those overrides.
 - **Demand model is absolute, not %-of-seats** (Andreas's explicit call): 1★=6 … 5★=140 geometric, LINE_ALLOWANCE 10.
 - Claim-style reducers: owner gate → `last_*_micros` cooldown with silent `Ok(())` → effect + stamp
   in one update → record_money_event (copy claim_tip_bonus).

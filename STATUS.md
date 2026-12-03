@@ -67,7 +67,9 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
    opening, steps A and B (`6a34e4f`, `5f35015`): time one first visit
    on live after it (`node ops/loadtime/visitor.mjs`) and type in the
    login form while the bar moves. And the staff fix (`de82ccf`), the
-   saved-game fix (`8a233fa`) and its leftovers (`0c4255d`).
+   saved-game fix (`8a233fa`) and its leftovers (`0c4255d`). And the
+   "Log out" fix (`b659ba1`, changes the account table): after it,
+   log a test account out and in on live: same restaurant.
 3. [auto] (after #2) Fix "plates vanish after use" (Andreas chose A
    and approved this line, 29 Nov; `docs/decisions/vanishing-plates.md`).
    The plate note survives the guest tick's write-back, as a rule with
@@ -90,17 +92,17 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
    bar; on PC the Recipes dropdown jumps over the top bar half a second
    after opening (may be the test browser's size; check first). Done
    when: both open properly on a local run, phone and PC size.
-6. [auto] "Log out" keeps the restaurant (**Andreas chose 1A and
-   approved the line on 3 Dec**): a server fix to the login, built and
-   tested on a local server only; live and staging need his separate
-   OK (with #2's publish). Done when: the 1A line in
-   `docs/decisions/two-accounts-one-browser.md`, "Chosen: 1A and 2A".
-7. [auto] (after #6) The browser's saved game remembers whose it is
-   (**2A, line approved 3 Dec**), page only, not pushed. Done when:
-   the 2A line in the same place.
+6. [auto] The browser's saved game remembers whose it is (**2A, line
+   approved 3 Dec**), page only, not pushed. Done when: the 2A line
+   in `docs/decisions/two-accounts-one-browser.md`, "Chosen: 1A and 2A".
+7. [auto] Prep: every page can read the scrambled passwords (public
+   account table; same page, "1A, built and tried"). Options with a
+   recommendation in `docs/decisions/public-passwords.md`. Done when:
+   "Waiting on Andreas" asks "Passwords: A, B or C?".
+8. [you: choose] Hide the scrambled passwords (after #7).
 
 **Waiting on Andreas:**
-- Until the "Log out" fix is live (Next #6): do not press "Log out"
+- Until the "Log out" fix is live (Next #2): do not press "Log out"
   on live or staging (the next login gets a new empty restaurant).
 - **Drinks (B chosen): is the "done when" line right?** It is in
   `docs/decisions/drinks-without-barman.md`, "Chosen: B". Reply "ok"
@@ -144,9 +146,9 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
   shows a real error screen; ask him to retry and screenshot it.
 
 **Known problems:**
-- "Log out", then a login: a new empty restaurant (local server,
-  3 Dec; LIVE has the same server code, not tried there). A second
-  account in one browser gets the first one's game. Next #6, #7.
+- "Log out", then a login: a new empty restaurant. Fixed on local
+  `main` (`b659ba1`), still so on LIVE and staging until Next #2. A
+  second account in one browser gets the first one's game: Next #6.
 - After a login from another browser or PC, staff went missing and a
   young account's saved game was overwritten by an empty one: fixed
   on local `main` (`de82ccf`, `8a233fa`), still so on LIVE until the
@@ -194,6 +196,7 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
   averages ~1/hour so it's rarely seen live.
 
 ## History
+- 2026-12-03: "Log out" keeps the restaurant (was Next #6, choice 1A; server only, `b659ba1`, local `main`, NOT on staging or live). The account now keeps the key it logged out on, and a login moves the restaurant, plot, saved game and achievements from there. Rules in `v2/spacetime/src/login_rules.rs`, 22 new tests, `npm run test:server` 78 pass; with the remembered key taken out 6 fail. New refusal: while an account is logged out, no other account may log in or sign up on the key its restaurant sits on (a second tab; a reload fixes it). Local server, real Edge, `two-accounts.mjs relogin`: before, restaurant 1 → 2 → 3, chef gone, $10,000; after, restaurant 4 → 4 → 4 on the same browser and on a second one, chef and $9,920 kept, the server's saved game still has the chef. The new server published over the old database kept the existing account. `ways-in.mjs` 21 of 21. `/security-review`: no findings in the change; found on the way, there before: the public account table holds the scrambled passwords (new Next #7). Not checked: live, staging, a real second PC or phone; an account that logged out before the fix is not healed; the admin's delete and ban do not find a logged-out account's restaurant. Record: `docs/decisions/two-accounts-one-browser.md`, "1A, built and tried".
 - 2026-12-03: Andreas approved the "done when" lines for 1A and 2A (Next #6 and #7, now `[auto]`). Nothing built yet.
 - 2026-12-03: Andreas chose 1A and 2A for "Log out loses the restaurant" and "a second account in the same browser" (Next #6, #7). Proposed "done when" lines written into `docs/decisions/two-accounts-one-browser.md`; they wait for his OK. Nothing built yet.
 - 2026-12-03: Leftovers of the saved-game fix done (was Next #6; page and test scripts only, `0c4255d`, not pushed). (a) Sign-up now keeps the account's name in the browser and the page asks the server first which account it is (`accountNameForSavedGame`, 4 new tests, `npm run test:page` 116 pass, type check clean): on a local server in real Edge the saved game was in the page 0.08 s after "Log in", and 0.01–0.02 s after the login reached the page in three `ways-in.mjs` runs (before 5–7 s). (c) `ways-in.mjs` waits for a loading screen that ended after the click and for the restaurant; 21 checks now; three runs in a row passed 21 of 21 with the PC at 33–43 %. Earlier runs the same night failed with the PC at 100 % from other work (a locked browser folder, a page standing still 6 s, a first picture that took over 60 s), none of them the old fault. (b) Tried with the new `two-accounts.mjs`, nothing changed: "Log out" followed by a login gives a new empty restaurant (server, since August), and a second account in the same browser gets the first one's staff and saved game; a new account in a used browser gets no tutorial. Two questions for Andreas: `docs/decisions/two-accounts-one-browser.md`. Not checked: live, a real second PC or phone. Record: `docs/decisions/loading-speed.md`, "The leftovers".
