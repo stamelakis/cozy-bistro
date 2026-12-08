@@ -1,6 +1,6 @@
 # STATUS — Cozy Bistro 3D
 
-Updated: 2026-12-03
+Updated: 2026-12-08
 
 **Status:** ✅ THE GAME IS BACK since 2026-11-23, from zero, on our own
 server: SpacetimeDB 2.3.0 on the shared Hetzner box, players' address
@@ -20,16 +20,12 @@ Leftover: the old folder
 can't delete it (a "deny delete" rule). Andreas can, in Explorer.
 
 **Disk growth:**
-- **2 Dec 09:57 UTC: 216 MB of 7.8 GB (3%)**; 28 Nov: 217 MB. The
-  nightly job of 30 Nov removed old log pieces for the first time; a
-  backup every night (25–29 MB).
-- Live's log: 86 MB in 9.5 days, about 9 MB a day (0.4–0.5 MB per hour
-  awake). Growth with real players is still NOT measured: nobody played
-  (about 35 minutes of play in ten days).
+- **2 Dec 09:57 UTC: 216 MB of 7.8 GB (3%)**; the nightly job prunes
+  the log and makes a backup (25–29 MB). Live's log grows about 9 MB
+  a day. Growth with real players is NOT measured: nobody played.
 - **Which folder is which:** `/opt/cozy-bistro/data/replicas/2000003` is
-  LIVE, `2000001` is STAGING (checked 2 Dec; the 28 Nov note had them
-  swapped). Live is awake about 19 h a day: any browser that opens the
-  page wakes it, and it stays awake until the 03:32 UTC restart.
+  LIVE, `2000001` is STAGING (checked 2 Dec). Live is awake about 19 h
+  a day: any opened page wakes it until the 03:32 UTC restart.
 - Next reading (a week after the next Discord post): `df -m
   /opt/cozy-bistro/data`, `du -sm /opt/cozy-bistro/data/replicas/*/clog`.
 
@@ -94,13 +90,30 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
    bar; on PC the Recipes dropdown jumps over the top bar half a second
    after opening (may be the test browser's size; check first). Done
    when: both open properly on a local run, phone and PC size.
-6. [auto] Prep: every page can read the scrambled passwords (public
-   account table; same page, "1A, built and tried"). Options with a
-   recommendation in `docs/decisions/public-passwords.md`. Done when:
-   "Waiting on Andreas" asks "Passwords: A, B or C?".
-7. [you: choose] Hide the scrambled passwords (after #6).
+6. [you: choose A, B or C] Hide the scrambled passwords (public
+   account table). Options and the recommendation (A) in
+   `docs/decisions/public-passwords.md`; the question is under
+   "Waiting on Andreas". Not started. Once chosen: a "done when" line,
+   tests and `/security-review` (a login change). Live needs his
+   separate OK.
+7. [auto] Prep: two more public lists hold private things: private
+   chat messages (every page receives all of them) and the "forgot
+   password" notes (same page, "Seen on the way"). Check what is
+   really sent, then 2–3 options with a recommendation in
+   `docs/decisions/private-messages.md`. Done when: "Waiting on
+   Andreas" asks "Private messages: A, B or C?".
+8. [you: choose] Private chat messages and "forgot password" notes
+   (after #7).
 
 **Waiting on Andreas:**
+- **Passwords: A, B or C?** Anyone can read the accounts' scrambled
+  passwords; weak ones can be guessed at home, the admin's too.
+  A = move them to a server-only list (small, players notice nothing;
+  afterwards you change the `dunnin` password once). B = A plus slow
+  scrambling and a pause after wrong tries (2–3 sessions, page too).
+  C = sign-in through an outside service (large). Recommended: A; if
+  answered before Next #2, it goes live in that same publish.
+  `docs/decisions/public-passwords.md`
 - Until the "Log out" fix is live (Next #2): do not press "Log out"
   on live or staging (the next login gets a new empty restaurant).
 - **Drinks (B chosen): is the "done when" line right?** It is in
@@ -145,18 +158,18 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
   shows a real error screen; ask him to retry and screenshot it.
 
 **Known problems:**
-- "Log out", then a login: a new empty restaurant. Fixed on local
-  `main` (`b659ba1`), still so on LIVE and staging until Next #2. A
-  second account in one browser gets the first one's game: fixed on
-  local `main` (`c63501a`), still so on LIVE until Next #2.
-- After a login from another browser or PC, staff went missing and a
-  young account's saved game was overwritten by an empty one: fixed
-  on local `main` (`de82ccf`, `8a233fa`), still so on LIVE until the
-  page push in Next #2. Not healed: a browser or account the old page
-  already left with an empty game that was played on (none reported).
-- A first visit froze 24–37 s: fixed on local `main` (steps A and B,
-  longest stop now 0.5–0.7 s on this PC), still so on LIVE until the
-  page push in Next #2. Not checked on a phone or another PC.
+- Every page, and anyone outside the game, can read the account list
+  with the scrambled passwords (weak scrambling), on LIVE and staging.
+  Not fixed; his choice, Next #6.
+- Fixed on local `main`, still so on LIVE until Next #2: "Log out",
+  then a login gives a new empty restaurant (`b659ba1`, staging too);
+  a second account in one browser gets the first one's game
+  (`c63501a`); after a login from another browser or PC staff go
+  missing and a young account's saved game is overwritten by an empty
+  one (`de82ccf`, `8a233fa`; not healed: a game the old page already
+  emptied and that was played on, none reported); a first visit
+  freezes 24–37 s (steps A and B, now 0.5–0.7 s on this PC; not
+  checked on a phone or another PC).
 - No drink is sold before tier 3, and a menu with a drink but no main
   course makes every guest wait 2 minutes and leave unpaid (found
   2 Dec, local run; Next #4). Side dishes never sell either.
@@ -167,19 +180,17 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
 - Plates vanish after use (found 29 Nov, NOT fixed, every guest; fix
   chosen, Next #3): a used plate never comes back dirty. Staging ran
   down to 0 plates; guests still eat and pay. LIVE on 2 Dec:
-  `dishware_pool` has no rows at all. Andreas saw it on staging on
-  2 Dec: plates bought, soon "37 / 54 (LEAK 17)".
+  `dishware_pool` has no rows at all
+  (`docs/decisions/vanishing-plates.md`).
 - On staging and live the red banner covers the Pantry's tabs after
   its own "Open Pantry" button (Andreas, 2 Dec). Fixed in `c43df82`,
   local `main` only, live with Next #2.
-- Leftover guests ate free: fixed on STAGING (`6b10c28`), still on
-  LIVE until the next live publish. Rare there (needs an empty menu).
-- Visitors' pages try to fill the catalogs ("admin-only" console
-  errors): fixed in `5b8b15e` (staging), on live with the event's page.
+- Fixed on STAGING, on LIVE with Next #2: leftover guests ate free
+  (`6b10c28`; rare, needs an empty menu); visitors' pages try to fill
+  the catalogs, "admin-only" console errors (`5b8b15e`).
 - Event switch froze Andreas's screen 10–20 s on staging (29 Nov).
   Not reproduced locally (6 ms; 70 ms with the winter look). Open
-  until he tries it again. Likely the same cause as the slow opening
-  (not tested).
+  until he tries it again.
 - Winter look, known limits: the player's own roof (seen only when
   zoomed far out) has no snow; the roofline lights sit at the top of
   the ground floor, also on taller restaurants (not looked at there).
@@ -192,10 +203,10 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
 - Tester-facing: litter no longer pays passively and unstaffed restaurants
   earn/spend nothing — intentional, but expect "is this a bug?" feedback.
   The banner (`c43df82`) says why once it is live (Next #2).
-- Minor, by design: greet/stir/bus badges hide while visiting; critic sweep
-  averages ~1/hour so it's rarely seen live.
 
 ## History
+- 2026-12-08: Prep done: options for "every page can read the scrambled passwords" (was Next #6; no product code, nothing sent to live or staging). Read from the code: the account list is public, the page asks for every public list, one SHA-256 pass with a salt. Three options with cost, risk and undo in `docs/decisions/public-passwords.md`; recommended A (a server-only list for the scrambled passwords). Seen on the way: private chat messages and "forgot password" notes are public lists too (new Next #7, #8). Not checked: no try against live or staging.
+- 2026-12-08: Moved out of "Known problems" to keep it short. Minor, by design: greet/stir/bus badges hide while visiting; the critic sweep averages about 1 an hour, so it is rarely seen live. Disk detail: 28 Nov 217 MB; live's log 86 MB in 9.5 days (0.4–0.5 MB per hour awake), about 35 minutes of play in ten days; the 28 Nov note had the live and staging folders swapped. Plates: Andreas saw on staging on 2 Dec plates bought, soon "37 / 54 (LEAK 17)". The event freeze is likely the same cause as the slow opening (not tested).
 - 2026-12-03: The browser's saved game remembers whose it is (was Next #6, choice 2A; page only, `c63501a`, local `main`, NOT on staging or live). The page writes the account's name into the browser's copy of the saved game; at every way in, a game named for another account is dropped and the page loads anew once, then takes the account's own game from the server (a new account gets a plot and the tutorial). Meanwhile nothing is sent, written, mixed or removed. A game with no name goes to whoever logs in first. Tested: `npm run test:page` 138 pass (22 new; each guard taken out makes tests fail); local server and real Edge, `two-accounts.mjs`: Y sees its own chef, the chef stays on the server, Y's and X's saved games on the server stay, X logging in again gets its three staff, a new account gets the tutorial; `ways-in.mjs` 21 of 21. Not checked: live, staging, a phone, slots 2 and 3. Seen on the way, not looked into: the first account on a brand-new local database kept $10,000 after hiring a chef. Details: `docs/decisions/two-accounts-one-browser.md`, "2A, built and tried".
 - 2026-12-03: "Log out" keeps the restaurant (was Next #6, choice 1A; server only, `b659ba1`, local `main`, NOT on staging or live). The account now keeps the key it logged out on, and a login moves the restaurant, plot, saved game and achievements from there. Rules in `v2/spacetime/src/login_rules.rs`, 22 new tests, `npm run test:server` 78 pass; with the remembered key taken out 6 fail. New refusal: while an account is logged out, no other account may log in or sign up on the key its restaurant sits on (a second tab; a reload fixes it). Local server, real Edge, `two-accounts.mjs relogin`: before, restaurant 1 → 2 → 3, chef gone, $10,000; after, restaurant 4 → 4 → 4 on the same browser and on a second one, chef and $9,920 kept, the server's saved game still has the chef. The new server published over the old database kept the existing account. `ways-in.mjs` 21 of 21. `/security-review`: no findings in the change; found on the way, there before: the public account table holds the scrambled passwords (new Next #7). Not checked: live, staging, a real second PC or phone; an account that logged out before the fix is not healed; the admin's delete and ban do not find a logged-out account's restaurant. Record: `docs/decisions/two-accounts-one-browser.md`, "1A, built and tried".
 - 2026-12-03: Andreas approved the "done when" lines for 1A and 2A (Next #6 and #7, now `[auto]`). Nothing built yet.
