@@ -10,8 +10,8 @@ LIVE has a second account with a restaurant (id 4097, played 10 minutes
 on 23 Nov); who it is, is not known. Runbook, design and all test
 results: `ops/backend/README.md`. Testers were told on 29 Nov. **By
 2 Dec: no new account, no feedback**
-(`docs/decisions/tester-feedback.md`). `cozybistro.gr` does not exist;
-the only live address is cozy-bistro.com.
+(`docs/decisions/tester-feedback.md`). The only live address is
+cozy-bistro.com.
 
 **In progress / unfinished:** nothing.
 
@@ -191,9 +191,6 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
 - Event switch froze Andreas's screen 10–20 s on staging (29 Nov).
   Not reproduced locally (6 ms; 70 ms with the winter look). Open
   until he tries it again.
-- Winter look, known limits: the player's own roof (seen only when
-  zoomed far out) has no snow; the roofline lights sit at the top of
-  the ground floor, also on taller restaurants (not looked at there).
 - Seen 23 Nov on PC, older than the wishes: the round tap badges (👋, 🥄,
   ♻, now ⚡/🎂) draw over the top bar when the camera puts a guest under
   it. Not fixed.
@@ -206,7 +203,7 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
 
 ## History
 - 2026-12-08: Prep done: options for "every page can read the scrambled passwords" (was Next #6; no product code, nothing sent to live or staging). Read from the code: the account list is public, the page asks for every public list, one SHA-256 pass with a salt. Three options with cost, risk and undo in `docs/decisions/public-passwords.md`; recommended A (a server-only list for the scrambled passwords). Seen on the way: private chat messages and "forgot password" notes are public lists too (new Next #7, #8). Not checked: no try against live or staging.
-- 2026-12-08: Moved out of "Known problems" to keep it short. Minor, by design: greet/stir/bus badges hide while visiting; the critic sweep averages about 1 an hour, so it is rarely seen live. Disk detail: 28 Nov 217 MB; live's log 86 MB in 9.5 days (0.4–0.5 MB per hour awake), about 35 minutes of play in ten days; the 28 Nov note had the live and staging folders swapped. Plates: Andreas saw on staging on 2 Dec plates bought, soon "37 / 54 (LEAK 17)". The event freeze is likely the same cause as the slow opening (not tested).
+- 2026-12-08: Moved out of "Known problems" to keep it short. Minor, by design: greet/stir/bus badges hide while visiting; the critic sweep averages about 1 an hour, so it is rarely seen live. Disk detail: 28 Nov 217 MB; live's log 86 MB in 9.5 days (0.4–0.5 MB per hour awake), about 35 minutes of play in ten days; the 28 Nov note had the live and staging folders swapped. Plates: Andreas saw on staging on 2 Dec plates bought, soon "37 / 54 (LEAK 17)". The event freeze is likely the same cause as the slow opening (not tested). Winter look, known limits: the player's own roof (seen only when zoomed far out) has no snow; the roofline lights sit at the top of the ground floor, also on taller restaurants (not looked at there). `cozybistro.gr` does not exist.
 - 2026-12-03: The browser's saved game remembers whose it is (was Next #6, choice 2A; page only, `c63501a`, local `main`, NOT on staging or live). The page writes the account's name into the browser's copy of the saved game; at every way in, a game named for another account is dropped and the page loads anew once, then takes the account's own game from the server (a new account gets a plot and the tutorial). Meanwhile nothing is sent, written, mixed or removed. A game with no name goes to whoever logs in first. Tested: `npm run test:page` 138 pass (22 new; each guard taken out makes tests fail); local server and real Edge, `two-accounts.mjs`: Y sees its own chef, the chef stays on the server, Y's and X's saved games on the server stay, X logging in again gets its three staff, a new account gets the tutorial; `ways-in.mjs` 21 of 21. Not checked: live, staging, a phone, slots 2 and 3. Seen on the way, not looked into: the first account on a brand-new local database kept $10,000 after hiring a chef. Details: `docs/decisions/two-accounts-one-browser.md`, "2A, built and tried".
 - 2026-12-03: "Log out" keeps the restaurant (was Next #6, choice 1A; server only, `b659ba1`, local `main`, NOT on staging or live). The account now keeps the key it logged out on, and a login moves the restaurant, plot, saved game and achievements from there. Rules in `v2/spacetime/src/login_rules.rs`, 22 new tests, `npm run test:server` 78 pass; with the remembered key taken out 6 fail. New refusal: while an account is logged out, no other account may log in or sign up on the key its restaurant sits on (a second tab; a reload fixes it). Local server, real Edge, `two-accounts.mjs relogin`: before, restaurant 1 → 2 → 3, chef gone, $10,000; after, restaurant 4 → 4 → 4 on the same browser and on a second one, chef and $9,920 kept, the server's saved game still has the chef. The new server published over the old database kept the existing account. `ways-in.mjs` 21 of 21. `/security-review`: no findings in the change; found on the way, there before: the public account table holds the scrambled passwords (new Next #7). Not checked: live, staging, a real second PC or phone; an account that logged out before the fix is not healed; the admin's delete and ban do not find a logged-out account's restaurant. Record: `docs/decisions/two-accounts-one-browser.md`, "1A, built and tried".
 - 2026-12-03: Andreas approved the "done when" lines for 1A and 2A (Next #6 and #7, now `[auto]`). Nothing built yet.
