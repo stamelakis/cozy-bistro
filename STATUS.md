@@ -1,6 +1,6 @@
 # STATUS — Cozy Bistro 3D
 
-Updated: 2026-12-08
+Updated: 2026-12-09
 
 **Status:** ✅ THE GAME IS BACK since 2026-11-23, from zero, on our own
 server: SpacetimeDB 2.3.0 on the shared Hetzner box, players' address
@@ -10,14 +10,12 @@ LIVE has a second account with a restaurant (id 4097, played 10 minutes
 on 23 Nov); who it is, is not known. Runbook, design and all test
 results: `ops/backend/README.md`. Testers were told on 29 Nov. **By
 2 Dec: no new account, no feedback**
-(`docs/decisions/tester-feedback.md`). The only live address is
-cozy-bistro.com.
+(`docs/decisions/tester-feedback.md`).
 
 **In progress / unfinished:** nothing.
 
-Leftover: the old folder
-`C:\Users\andre\OneDrive\Documents\Restaurant Game` is EMPTY; Claude
-can't delete it (a "deny delete" rule). Andreas can, in Explorer.
+Leftover: the old folder `…\OneDrive\Documents\Restaurant Game` is
+EMPTY; only Andreas can delete it (Explorer).
 
 **Disk growth:**
 - **2 Dec 09:57 UTC: 216 MB of 7.8 GB (3%)**; the nightly job prunes
@@ -96,14 +94,11 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
    "Waiting on Andreas". Not started. Once chosen: a "done when" line,
    tests and `/security-review` (a login change). Live needs his
    separate OK.
-7. [auto] Prep: two more public lists hold private things: private
-   chat messages (every page receives all of them) and the "forgot
-   password" notes (same page, "Seen on the way"). Check what is
-   really sent, then 2–3 options with a recommendation in
-   `docs/decisions/private-messages.md`. Done when: "Waiting on
-   Andreas" asks "Private messages: A, B or C?".
-8. [you: choose] Private chat messages and "forgot password" notes
-   (after #7).
+7. [you: choose A, B or C] Private chat messages, "forgot password"
+   notes and the feedback inbox are readable by everyone. Options, B
+   recommended: `docs/decisions/private-messages.md`. Once chosen: a
+   "done when" line, tests and `/security-review` (customer data).
+   Live needs his separate OK.
 
 **Waiting on Andreas:**
 - **Passwords: A, B or C?** Anyone can read the accounts' scrambled
@@ -114,6 +109,14 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
   C = sign-in through an outside service (large). Recommended: A; if
   answered before Next #2, it goes live in that same publish.
   `docs/decisions/public-passwords.md`
+- **Private messages: A, B or C?** Every page receives every private
+  chat message (a third player online even gets it as a chat tab);
+  "forgot password" notes and feedback are readable by anyone too.
+  A = hide them on the page only (small; still readable from outside).
+  B = server-only lists, each player gets only their own (1–2
+  sessions; tried small, works). C = take private chat and the form
+  out. Recommended: B. Until fixed, never tell a player a new password
+  through the game's chat. `docs/decisions/private-messages.md`
 - Until the "Log out" fix is live (Next #2): do not press "Log out"
   on live or staging (the next login gets a new empty restaurant).
 - **Drinks (B chosen): is the "done when" line right?** It is in
@@ -159,8 +162,9 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
 
 **Known problems:**
 - Every page, and anyone outside the game, can read the account list
-  with the scrambled passwords (weak scrambling), on LIVE and staging.
-  Not fixed; his choice, Next #6.
+  with the scrambled passwords (weak scrambling), private chat
+  messages, "forgot password" notes and feedback, on LIVE and staging.
+  His choices: Next #6, #7.
 - Fixed on local `main`, still so on LIVE until Next #2: "Log out",
   then a login gives a new empty restaurant (`b659ba1`, staging too);
   a second account in one browser gets the first one's game
@@ -185,23 +189,18 @@ can't delete it (a "deny delete" rule). Andreas can, in Explorer.
 - On staging and live the red banner covers the Pantry's tabs after
   its own "Open Pantry" button (Andreas, 2 Dec). Fixed in `c43df82`,
   local `main` only, live with Next #2.
-- Fixed on STAGING, on LIVE with Next #2: leftover guests ate free
-  (`6b10c28`; rare, needs an empty menu); visitors' pages try to fill
-  the catalogs, "admin-only" console errors (`5b8b15e`).
 - Event switch froze Andreas's screen 10–20 s on staging (29 Nov).
   Not reproduced locally (6 ms; 70 ms with the winter look). Open
   until he tries it again.
-- Seen 23 Nov on PC, older than the wishes: the round tap badges (👋, 🥄,
-  ♻, now ⚡/🎂) draw over the top bar when the camera puts a guest under
-  it. Not fixed.
+- On PC the round tap badges (👋, 🥄, ♻, ⚡/🎂) draw over the top bar
+  when a guest is under it (seen 23 Nov). Not fixed.
 - Not tested: the nightly job's failure mail, and growth with real
   players. Nothing warns if the nightly backups stop (a skipped run
   sends no mail). Idea: a "newest backup is older than 36 h" alert.
-- Tester-facing: litter no longer pays passively and unstaffed restaurants
-  earn/spend nothing — intentional, but expect "is this a bug?" feedback.
-  The banner (`c43df82`) says why once it is live (Next #2).
 
 ## History
+- 2026-12-09: Moved out of the live part to keep it short. The only live address is cozy-bistro.com. Fixed on STAGING, on LIVE with Next #2: leftover guests ate free (`6b10c28`; rare, needs an empty menu); visitors' pages try to fill the catalogs, "admin-only" console errors (`5b8b15e`). By design, tester-facing: litter no longer pays passively and unstaffed restaurants earn and spend nothing; expect "is this a bug?" feedback; the banner (`c43df82`) says why once it is live (Next #2).
+- 2026-12-09: Prep done: options for "private messages and 'forgot password' notes are not private" (was Next #7; no product code, nothing sent to or asked of live or staging). Tried on a throwaway local server (2.3.0, removed afterwards): a private message and a "forgot password" note were read back in full by a request with no login; 40 notes in a row from one visitor were all accepted, and notes are never deleted. Tried with the real chat-window code: a third player gets a tab with someone else's private message (`ChatPanel.onIncoming` never checks the pair); the passwords page had said the page shows only one's own. The feedback inbox is a public list too. Three options in `docs/decisions/private-messages.md`; recommended B (server-only lists, each player gets only their own through a "view"). B's core was tried small: views work with our library 1.12.0 on host 2.3.0, a page listening with `subscribeToAllTables` gets its own message live and a third page gets nothing. Seen on the way: chat and notes need no account, so a logged-out banned player can still chat (read, not tried); 61 lists are public, three were looked at.
 - 2026-12-08: Prep done: options for "every page can read the scrambled passwords" (was Next #6; no product code, nothing sent to live or staging). Read from the code: the account list is public, the page asks for every public list, one SHA-256 pass with a salt. Three options with cost, risk and undo in `docs/decisions/public-passwords.md`; recommended A (a server-only list for the scrambled passwords). Seen on the way: private chat messages and "forgot password" notes are public lists too (new Next #7, #8). Not checked: no try against live or staging.
 - 2026-12-08: Moved out of "Known problems" to keep it short. Minor, by design: greet/stir/bus badges hide while visiting; the critic sweep averages about 1 an hour, so it is rarely seen live. Disk detail: 28 Nov 217 MB; live's log 86 MB in 9.5 days (0.4–0.5 MB per hour awake), about 35 minutes of play in ten days; the 28 Nov note had the live and staging folders swapped. Plates: Andreas saw on staging on 2 Dec plates bought, soon "37 / 54 (LEAK 17)". The event freeze is likely the same cause as the slow opening (not tested). Winter look, known limits: the player's own roof (seen only when zoomed far out) has no snow; the roofline lights sit at the top of the ground floor, also on taller restaurants (not looked at there). `cozybistro.gr` does not exist.
 - 2026-12-03: The browser's saved game remembers whose it is (was Next #6, choice 2A; page only, `c63501a`, local `main`, NOT on staging or live). The page writes the account's name into the browser's copy of the saved game; at every way in, a game named for another account is dropped and the page loads anew once, then takes the account's own game from the server (a new account gets a plot and the tutorial). Meanwhile nothing is sent, written, mixed or removed. A game with no name goes to whoever logs in first. Tested: `npm run test:page` 138 pass (22 new; each guard taken out makes tests fail); local server and real Edge, `two-accounts.mjs`: Y sees its own chef, the chef stays on the server, Y's and X's saved games on the server stay, X logging in again gets its three staff, a new account gets the tutorial; `ways-in.mjs` 21 of 21. Not checked: live, staging, a phone, slots 2 and 3. Seen on the way, not looked into: the first account on a brand-new local database kept $10,000 after hiring a chef. Details: `docs/decisions/two-accounts-one-browser.md`, "2A, built and tried".
