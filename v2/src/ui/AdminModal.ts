@@ -1076,7 +1076,7 @@ export class AdminModal {
     row.appendChild(msg);
     const actions = document.createElement("div");
     Object.assign(actions.style, {
-      display: "grid", gridTemplateColumns: "1fr 70px", gap: "4px",
+      display: "grid", gridTemplateColumns: "1fr 70px 70px", gap: "4px",
       marginTop: "2px",
     } as Partial<CSSStyleDeclaration>);
     const newPwInput = document.createElement("input");
@@ -1104,6 +1104,18 @@ export class AdminModal {
       }
     });
     actions.appendChild(resolveBtn);
+    // Close the request without touching the account: a junk one, or one
+    // answered another way. Only one request per account name can be
+    // open, so one that stays open keeps the player's next one out.
+    const dismissBtn = this.actionButton("Dismiss", "neutral", async () => {
+      try {
+        await this.cloud!.adminDismissResetNote(req.id);
+      } catch (e) {
+        flashMsg(row, errorString(e), "error");
+      }
+    });
+    dismissBtn.title = "Close this request without changing the password";
+    actions.appendChild(dismissBtn);
     row.appendChild(actions);
     return row;
   }

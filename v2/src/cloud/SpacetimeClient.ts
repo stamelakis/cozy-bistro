@@ -282,6 +282,42 @@ export interface ActiveTicketRow {
 }
 import { DbConnection, type SubscriptionEventContext, type ErrorContext } from "./generated";
 import { Identity } from "spacetimedb";
+import { chatChannelIsMine, pmChannelFor, pmOtherParty } from "../game/chatRules";
+
+// ─── The server-only lists, as the server hands them out ─────────────────
+// Private messages, "forgot password" notes and feedback sit in lists no
+// page can read (2026-12-09, docs/decisions/private-messages.md). The
+// server gives each connection its own part through three VIEWS, which
+// arrive like lists: `my_private_messages` (what this player sent or was
+// sent), `admin_reset_notes` and `admin_feedback` (the admin only; empty
+// for everybody else).
+// Read as "may be missing": with bindings from before the views (or a
+// server without them) these are undefined, and the page reads the old
+// public lists as before. So this code is safe on `main` before the
+// server publish.
+type ViewList<Row> = {
+  iter(): Iterable<Row>;
+  onInsert?(cb: (ctx: unknown, row: Row) => void): void;
+  onDelete?(cb: (ctx: unknown, row: Row) => void): void;
+};
+type PrivateMessageRow = { id: bigint; sender: Identity; recipient: Identity; text: string; sentAt: unknown };
+type ResetNoteRow = { id: bigint; username: string; message: string; status: string; createdAt: unknown };
+type FeedbackNoteRow = { id: bigint; username: string; category: string; message: string; createdAt: unknown; status: string };
+type ServerViews = {
+  my_private_messages?: ViewList<PrivateMessageRow>;
+  admin_reset_notes?: ViewList<ResetNoteRow>;
+  admin_feedback?: ViewList<FeedbackNoteRow>;
+};
+
+/** One chat message, public or private, in the page's own shape. */
+type ChatRow = { id: bigint; channel: string; senderHex: string; text: string; sentAtMs: number };
+
+/** A server timestamp in milliseconds (0 when it cannot be read). */
+function timestampMs(t: unknown): number {
+  const o = t as { microsSinceUnixEpoch?: bigint; __timestamp_micros_since_unix_epoch__?: bigint } | null | undefined;
+  const micros = o?.microsSinceUnixEpoch ?? o?.__timestamp_micros_since_unix_epoch__;
+  return typeof micros === "bigint" ? Number(micros / 1000n) : 0;
+}
 // featureFlags/isServerSim import removed (Phase M.14): the server-truth
 // readouts below no longer gate on the serverSim flags — they read the
 // subscribed server tables unconditionally so the panels reflect server
@@ -1829,19 +1865,36 @@ export class SpacetimeClient {
     catch (e) { console.warn("[Cloud] submitFeedback failed:", e); }
   }
 
+  /** Admin-only — the feedback inbox. The server hands it to the admin
+   * alone (view `admin_feedback`); for anybody else it is empty. With a
+   * server from before the views, the old public list is read. */
   listFeedback(): Array<{ id: bigint; username: string; category: string; message: string; createdAtMs: number; resolved: boolean }> {
     if (!this.conn) return [];
     const out: Array<{ id: bigint; username: string; category: string; message: string; createdAtMs: number; resolved: boolean }> = [];
     try {
-      for (const f of this.conn.db.feedback.iter()) {
-        out.push({
-          id: f.id,
-          username: f.username,
-          category: f.category,
-          message: f.message,
-          createdAtMs: Number(f.createdAt.microsSinceUnixEpoch / 1000n),
-          resolved: f.resolved,
-        });
+      const view = this.serverViews().admin_feedback;
+      if (view) {
+        for (const f of view.iter()) {
+          out.push({
+            id: f.id,
+            username: f.username,
+            category: f.category,
+            message: f.message,
+            createdAtMs: timestampMs(f.createdAt),
+            resolved: f.status !== "open",
+          });
+        }
+      } else {
+        for (const f of this.conn.db.feedback.iter()) {
+          out.push({
+            id: f.id,
+            username: f.username,
+            category: f.category,
+            message: f.message,
+            createdAtMs: timestampMs(f.createdAt),
+            resolved: f.resolved,
+          });
+        }
       }
     } catch { /* pre-sync */ }
     out.sort((a, b) => b.createdAtMs - a.createdAtMs);
@@ -4633,26 +4686,43 @@ export class SpacetimeClient {
   //                          P7 — ADMIN ACTIONS
   // ============================================================================
 
-  /** Admin-only — list all pending password-reset requests. Returns
-   * empty if there are none or the caller isn't connected. The UI
-   * filters server-side enforcement is the actual gate (reducer
-   * rejects non-admin callers); this helper just reads the public
-   * table. */
+  /** The three views of the server-only lists; each may be missing
+   * (see `ServerViews` at the top of this file). */
+  private serverViews(): ServerViews {
+    return (this.conn?.db ?? {}) as unknown as ServerViews;
+  }
+
+  /** Admin-only — list the password-reset requests ("forgot password"
+   * notes). The server hands them to the admin alone (view
+   * `admin_reset_notes`); for anybody else the list is empty. With a
+   * server from before the views, the old public list is read. */
   listResetRequests(): { id: bigint; username: string; message: string; status: string; createdAtMs: number }[] {
     if (!this.conn) return [];
     const out: { id: bigint; username: string; message: string; status: string; createdAtMs: number }[] = [];
     try {
-      for (const r of this.conn.db.password_reset_request.iter()) {
+      const rows: Iterable<ResetNoteRow> = this.serverViews().admin_reset_notes?.iter()
+        ?? this.conn.db.password_reset_request.iter();
+      for (const r of rows) {
         out.push({
           id: r.id,
           username: r.username,
           message: r.message,
           status: r.status,
-          createdAtMs: Number((r.createdAt as unknown as { __timestamp_micros_since_unix_epoch__: bigint }).__timestamp_micros_since_unix_epoch__ ?? BigInt(0)) / 1000,
+          createdAtMs: timestampMs(r.createdAt),
         });
       }
     } catch { /* table not wired */ }
     return out;
+  }
+
+  /** Admin-only — close a "forgot password" note without touching the
+   * account (a junk note, or one answered another way). Only one note
+   * per account name can be open, so a note nobody closes keeps that
+   * player's next one out. */
+  adminDismissResetNote(requestId: bigint): Promise<void> {
+    const r = this.conn?.reducers as unknown as { adminDismissResetNote?: (a: { requestId: bigint }) => Promise<void> | void } | undefined;
+    if (!r?.adminDismissResetNote) return Promise.reject(new Error("This server cannot dismiss a request yet"));
+    return this.callReducer("adminDismissResetNote", () => r.adminDismissResetNote!({ requestId }));
   }
 
   /** Admin-only — set a new password for the target account and mark
@@ -4746,36 +4816,85 @@ export class SpacetimeClient {
 
   /** Build the canonical PM channel id for a pair of identity hex
    * strings. Stable regardless of order so the same conversation
-   * maps to the same channel for both participants. Mirrors the
-   * server's `pm_channel_for` so client-side filtering matches. */
+   * maps to the same channel for both participants. The rule itself:
+   * game/chatRules.ts. */
   static pmChannelFor(meHex: string, otherHex: string): string {
-    const me = meHex.toLowerCase();
-    const other = otherHex.toLowerCase();
-    const [a, b] = me <= other ? [me, other] : [other, me];
-    return `pm:${a}|${b}`;
+    return pmChannelFor(meHex, otherHex);
+  }
+
+  /** A private message from the server's view, in the page's shape. The
+   * page names the conversation itself, from the two keys. */
+  private chatRowOfPrivate(m: PrivateMessageRow): ChatRow {
+    const senderHex = m.sender.toHexString();
+    return {
+      id: m.id,
+      channel: pmChannelFor(senderHex, m.recipient.toHexString()),
+      senderHex,
+      text: m.text,
+      sentAtMs: timestampMs(m.sentAt),
+    };
+  }
+
+  /** Every chat message this page may show: the public channel, and this
+   * player's own private messages. Private messages come from the
+   * server's view `my_private_messages`. A private row in the public
+   * list (a server from before 2026-12-09 kept them there, everybody's)
+   * is taken only when it is this player's: game/chatRules.ts. */
+  private chatRows(): ChatRow[] {
+    if (!this.conn) return [];
+    const me = this.getMyHex();
+    const rows: ChatRow[] = [];
+    try {
+      for (const m of this.conn.db.chat_message.iter()) {
+        if (!chatChannelIsMine(m.channel, me)) continue;
+        rows.push({ id: m.id, channel: m.channel, senderHex: m.sender.toHexString(), text: m.text, sentAtMs: timestampMs(m.sentAt) });
+      }
+      const view = this.serverViews().my_private_messages;
+      if (view) {
+        for (const m of view.iter()) {
+          const row = this.chatRowOfPrivate(m);
+          if (chatChannelIsMine(row.channel, me)) rows.push(row);
+        }
+      }
+    } catch { /* table not yet wired */ }
+    return rows;
+  }
+
+  /** Hand one arrived message to the chat window's listeners, unless it
+   * is a private one that is not this player's. */
+  private emitChatMessage(row: ChatRow): void {
+    const me = this.getMyHex();
+    if (!chatChannelIsMine(row.channel, me)) return;
+    for (const cb of this.chatMessageListeners) {
+      try {
+        cb({
+          id: row.id,
+          channel: row.channel,
+          senderHex: row.senderHex,
+          senderName: this.displayNameFor(row.senderHex),
+          text: row.text,
+          sentAtMs: row.sentAtMs,
+          isMine: row.senderHex.toLowerCase() === me.toLowerCase(),
+        });
+      } catch { /* ignore */ }
+    }
   }
 
   /** Read all messages on a given channel, sorted oldest-first. The
    * channel id is either "global" or "pm:<hex>|<hex>" (use
    * SpacetimeClient.pmChannelFor to build the latter). */
   listChatMessages(channel: string, limit = 200): { id: bigint; senderHex: string; senderName: string; text: string; sentAtMs: number; isMine: boolean }[] {
-    if (!this.conn) return [];
-    const me = this.identity?.toHexString() ?? "";
-    const rows: { id: bigint; senderHex: string; senderName: string; text: string; sentAtMs: number; isMine: boolean }[] = [];
-    try {
-      for (const m of this.conn.db.chat_message.iter()) {
-        if (m.channel !== channel) continue;
-        const hex = m.sender.toHexString();
-        rows.push({
-          id: m.id,
-          senderHex: hex,
-          senderName: this.displayNameFor(hex),
-          text: m.text,
-          sentAtMs: Number((m.sentAt as unknown as { __timestamp_micros_since_unix_epoch__: bigint }).__timestamp_micros_since_unix_epoch__ ?? BigInt(0)) / 1000,
-          isMine: hex === me,
-        });
-      }
-    } catch { /* table not yet wired */ }
+    const me = this.getMyHex().toLowerCase();
+    const rows = this.chatRows()
+      .filter((m) => m.channel === channel)
+      .map((m) => ({
+        id: m.id,
+        senderHex: m.senderHex,
+        senderName: this.displayNameFor(m.senderHex),
+        text: m.text,
+        sentAtMs: m.sentAtMs,
+        isMine: m.senderHex.toLowerCase() === me,
+      }));
     rows.sort((a, b) => a.sentAtMs - b.sentAtMs);
     return rows.slice(-limit);
   }
@@ -4785,24 +4904,12 @@ export class SpacetimeClient {
    * received but not yet opened. Returns an array of `{channel,
    * otherHex, otherName}` for every PM conversation involving me. */
   listMyPmConversations(): { channel: string; otherHex: string; otherName: string }[] {
-    if (!this.conn || !this.identity) return [];
-    const meHex = this.identity.toHexString().toLowerCase();
+    const meHex = this.getMyHex();
     const seen = new Map<string, string>(); // channel → otherHex
-    try {
-      for (const m of this.conn.db.chat_message.iter()) {
-        if (!m.channel.startsWith("pm:")) continue;
-        // Parse "pm:hexA|hexB" — return the half that isn't me.
-        const body = m.channel.slice(3);
-        const [a, b] = body.split("|");
-        if (!a || !b) continue;
-        const aLc = a.toLowerCase(); const bLc = b.toLowerCase();
-        let other: string;
-        if (aLc === meHex) other = bLc;
-        else if (bLc === meHex) other = aLc;
-        else continue; // not my conversation
-        if (!seen.has(m.channel)) seen.set(m.channel, other);
-      }
-    } catch { /* ignore */ }
+    for (const m of this.chatRows()) {
+      const other = pmOtherParty(m.channel, meHex);
+      if (other !== null && !seen.has(m.channel)) seen.set(m.channel, other);
+    }
     const out: { channel: string; otherHex: string; otherName: string }[] = [];
     for (const [channel, otherHex] of seen) {
       out.push({ channel, otherHex, otherName: this.displayNameFor(otherHex) });
@@ -4836,8 +4943,9 @@ export class SpacetimeClient {
     return this.resolveDisplayName(hex);
   }
 
-  /** Register a callback fired for every new chat_message insert (any
-   * channel). Returns an unsubscribe fn. The ChatPanel uses this to
+  /** Register a callback fired for every new chat message that is this
+   * player's to see: the public channel and their own private
+   * messages. Returns an unsubscribe fn. The ChatPanel uses this to
    * bump unread counts for tabs that aren't currently focused and to
    * surface a toast for incoming PMs while the panel is minimized. */
   onChatMessage(cb: (m: { id: bigint; channel: string; senderHex: string; senderName: string; text: string; sentAtMs: number; isMine: boolean }) => void): () => void {
@@ -5382,6 +5490,13 @@ export class SpacetimeClient {
       ctx.db.password_reset_request.onInsert(ping);
       ctx.db.password_reset_request.onUpdate(ping);
       ctx.db.password_reset_request.onDelete(ping);
+      // The same two lists as the server hands them to the admin since
+      // 2026-12-09 (views; a changed row arrives as delete + insert).
+      const views = ctx.db as unknown as ServerViews;
+      views.admin_reset_notes?.onInsert?.(ping);
+      views.admin_reset_notes?.onDelete?.(ping);
+      views.admin_feedback?.onInsert?.(ping);
+      views.admin_feedback?.onDelete?.(ping);
       // Global weather — server's periodic weather_roll updates the
       // single weather_state row; clients re-render the rain / snow
       // / festival visuals + the HUD weather chip in response.
@@ -5393,21 +5508,22 @@ export class SpacetimeClient {
       // counts for inactive tabs.
       ctx.db.chat_message.onInsert((_evCtx, row) => {
         ping();
-        for (const cb of this.chatMessageListeners) {
-          try {
-            cb({
-              id: row.id,
-              channel: row.channel,
-              senderHex: row.sender.toHexString(),
-              senderName: this.displayNameFor(row.sender.toHexString()),
-              text: row.text,
-              sentAtMs: Number((row.sentAt as unknown as { __timestamp_micros_since_unix_epoch__: bigint }).__timestamp_micros_since_unix_epoch__ ?? BigInt(0)) / 1000,
-              isMine: this.identity ? identityEquals(row.sender, this.identity) : false,
-            });
-          } catch { /* ignore */ }
-        }
+        this.emitChatMessage({
+          id: row.id,
+          channel: row.channel,
+          senderHex: row.sender.toHexString(),
+          text: row.text,
+          sentAtMs: timestampMs(row.sentAt),
+        });
       });
       ctx.db.chat_message.onDelete(ping);
+      // Private messages: the server's view holds only this player's own
+      // (sent and received), and a new one arrives here live.
+      views.my_private_messages?.onInsert?.((_evCtx, row) => {
+        ping();
+        this.emitChatMessage(this.chatRowOfPrivate(row));
+      });
+      views.my_private_messages?.onDelete?.(ping);
       // P2+ — building rows feed BuildingPickModal's live refresh
       // and Engine.refreshCityBuildings.
       ctx.db.building.onInsert(ping);

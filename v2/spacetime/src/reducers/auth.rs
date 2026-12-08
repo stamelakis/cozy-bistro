@@ -27,11 +27,12 @@ use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 use rand::RngCore;
 use crate::login_rules::{self, AccountKeys, Login, LoginFacts, Refusal};
+use crate::message_rules::{self, NoteRefusal};
 use crate::tables::{
-    auth_record, ban_record, building, password_reset_request, player_save,
+    auth_record, ban_record, building, reset_note, player_save,
     restaurant, save_snapshot, co_owner, leaderboard_entry, achievement_unlock,
     hired_staff_member, placed_furniture, account_save, game_reset,
-    AuthRecord, BanRecord, PasswordResetRequest,
+    AuthRecord, BanRecord, ResetNote,
     Building, Restaurant, PlayerSave, AchievementUnlock, GameReset,
 };
 
@@ -376,26 +377,41 @@ pub fn logout(ctx: &ReducerContext) -> Result<(), String> {
 /// Create a password-reset request for the admin (Dunnin) to action.
 /// Anyone can call this, authenticated or not — typical flow is a
 /// "forgot password" link from the login modal.
+///
+/// The note goes into the server-only list `reset_note`; only the admin
+/// gets it (view `admin_reset_notes`). Because the form is open to
+/// everyone it has limits (message_rules.rs, tested): one open note per
+/// account name, at most 3 an hour from one visitor.
 #[reducer]
 pub fn request_password_reset(ctx: &ReducerContext, username: String, message: String) -> Result<(), String> {
     let username_lc = username.trim().to_lowercase();
-    if username_lc.is_empty() || username_lc.len() > USERNAME_MAX_LEN {
+    if username_lc.is_empty() || username_lc.chars().count() > USERNAME_MAX_LEN {
         return Err(format!("Username must be 1-{} characters", USERNAME_MAX_LEN));
     }
-    let msg_trimmed = message.trim();
-    let truncated_msg = if msg_trimmed.len() > RESET_MESSAGE_MAX_LEN {
-        msg_trimmed[..RESET_MESSAGE_MAX_LEN].to_string()
-    } else {
-        msg_trimmed.to_string()
-    };
+    let truncated_msg: String = message.trim().chars().take(RESET_MESSAGE_MAX_LEN).collect();
 
-    ctx.db.password_reset_request().insert(PasswordResetRequest {
+    let now = ctx.timestamp.to_micros_since_unix_epoch();
+    let name_has_open_note = ctx.db.reset_note().username().filter(&username_lc)
+        .any(|n| n.status == message_rules::NOTE_PENDING);
+    let visitor_recent_notes = ctx.db.reset_note().requester().filter(ctx.sender)
+        .filter(|n| message_rules::note_counts_against_visitor(n.created_at.to_micros_since_unix_epoch(), now))
+        .count();
+    match message_rules::may_file_note(name_has_open_note, visitor_recent_notes) {
+        Ok(()) => {}
+        Err(NoteRefusal::NameHasOpenNote) => return Err(
+            "A request for this account is already waiting for the admin. No need to send another.".into()),
+        Err(NoteRefusal::VisitorOverLimit) => return Err(
+            "Too many requests from this browser. Try again in an hour.".into()),
+    }
+
+    ctx.db.reset_note().insert(ResetNote {
         id: 0,
         username: username_lc,
         message: truncated_msg,
-        status: "pending".to_string(),
+        status: message_rules::NOTE_PENDING.to_string(),
         created_at: ctx.timestamp,
         resolved_at: None,
+        requester: ctx.sender,
     });
     log::info!("Password reset requested for: {}", username.trim());
     Ok(())
@@ -403,7 +419,7 @@ pub fn request_password_reset(ctx: &ReducerContext, username: String, message: S
 
 /// Admin-only — sets a new password hash for a target account. Used
 /// by Dunnin to resolve a forgot-password ticket: pick a temporary
-/// password, set it via this reducer, then DM it to the player.
+/// password, set it via this reducer, then tell the player.
 #[reducer]
 pub fn admin_reset_password(ctx: &ReducerContext, target_username: String, new_password: String, request_id: u64) -> Result<(), String> {
     let caller_is_admin = ctx.db.auth_record().identity().filter(ctx.sender)
@@ -428,16 +444,42 @@ pub fn admin_reset_password(ctx: &ReducerContext, target_username: String, new_p
     // Mark the reset request resolved (no-op if request_id = 0 or
     // not found — caller can pass 0 for ad-hoc resets).
     if request_id > 0 {
-        if let Some(req) = ctx.db.password_reset_request().id().find(request_id) {
-            ctx.db.password_reset_request().id().update(PasswordResetRequest {
-                status: "resolved".to_string(),
-                resolved_at: Some(ctx.timestamp),
-                ..req
-            });
-        }
+        close_reset_note(ctx, request_id, message_rules::NOTE_RESOLVED);
     }
     log::info!("Admin reset password for: {}", target_username.trim());
     Ok(())
+}
+
+/// Admin-only — close a "forgot password" note WITHOUT touching the
+/// account (a junk note, or one answered another way). Needed since
+/// 2026-12-09: with one open note per account name, a note nobody can
+/// close would keep that player's real one out. Kept 30 days like a
+/// resolved one, then deleted.
+#[reducer]
+pub fn admin_dismiss_reset_note(ctx: &ReducerContext, request_id: u64) -> Result<(), String> {
+    let caller_is_admin = ctx.db.auth_record().identity().filter(ctx.sender)
+        .any(|a| a.is_admin);
+    if !caller_is_admin {
+        return Err("Admin only".into());
+    }
+    close_reset_note(ctx, request_id, message_rules::NOTE_DENIED);
+    Ok(())
+}
+
+/// Close a pending note as `status` (resolved or denied) and stamp the
+/// time its 30 days count from. A note that is already closed keeps its
+/// first date.
+fn close_reset_note(ctx: &ReducerContext, id: u64, status: &str) {
+    if let Some(note) = ctx.db.reset_note().id().find(id) {
+        if note.status != message_rules::NOTE_PENDING {
+            return;
+        }
+        ctx.db.reset_note().id().update(ResetNote {
+            status: status.to_string(),
+            resolved_at: Some(ctx.timestamp),
+            ..note
+        });
+    }
 }
 
 // ============================================================================

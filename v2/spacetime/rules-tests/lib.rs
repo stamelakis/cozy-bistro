@@ -15,3 +15,6 @@ pub mod guest_tick_rules;
 
 #[path = "../src/login_rules.rs"]
 pub mod login_rules;
+
+#[path = "../src/message_rules.rs"]
+pub mod message_rules;

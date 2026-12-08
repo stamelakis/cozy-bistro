@@ -23,6 +23,9 @@ pub mod wish_rules;
 pub mod holiday_rules;
 pub mod guest_tick_rules;
 pub mod login_rules;
+pub mod message_rules;
+// Views: what the server hands each caller out of the server-only lists.
+mod views;
 
 // Re-export everything so SpacetimeDB's macros can find the symbols.
 pub use tables::*;

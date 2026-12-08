@@ -139,10 +139,11 @@ pub struct Building {
     pub claimed_at: Option<Timestamp>,
 }
 
-/// A "forgot password" ticket — created when a player clicks the
-/// forgot-password link in the login modal. Visible to the admin
-/// (Dunnin) via the AdminPanel; admin can call `admin_reset_password`
-/// to issue a new temporary password and mark the ticket resolved.
+/// RETIRED 2026-12-09 (docs/decisions/private-messages.md): the old PUBLIC
+/// list of "forgot password" notes. Every page received every note.
+/// Nothing writes here any more; the notes live in the server-only
+/// `reset_note`. Kept, empty, because SpacetimeDB cannot drop a table
+/// automatically; `bootstrap_private_lists` moves its rows over once.
 #[table(name = password_reset_request, public)]
 pub struct PasswordResetRequest {
     #[primary_key]
@@ -994,9 +995,10 @@ pub struct DailyGoalState {
     pub last_completed_day: i64,
 }
 
-/// Beta feedback — one row per in-game "💬 Report / suggest" submission.
-/// Written by submit_feedback (rate-limited), read by the AdminModal's
-/// feedback inbox, resolved/deleted by admin reducers.
+/// RETIRED 2026-12-09 (docs/decisions/private-messages.md): the old PUBLIC
+/// feedback list. Every page received every text. Nothing writes here any
+/// more; feedback lives in the server-only `feedback_note`. Kept, empty;
+/// `bootstrap_private_lists` moves its rows over once.
 #[table(name = feedback, public)]
 pub struct Feedback {
     #[primary_key]
@@ -1049,22 +1051,15 @@ pub struct PedestrianTickSchedule {
     pub scheduled_at: ScheduleAt,
 }
 
-/// P8 — a single chat message. One row per sent message. Used for
-/// both the global channel and private 1:1 conversations; the
-/// `channel` string distinguishes them:
-///   - "global"       → everyone sees it
-///   - "pm:<idA>|<idB>" → 1:1 conversation, where idA, idB are the
-///     lowercased hex Identity strings of the two participants
-///     sorted lexicographically (so each pair gets a stable channel
-///     id regardless of which side sent the message)
+/// P8 — a message on the PUBLIC chat channel. One row per sent message;
+/// `channel` is always "global".
 ///
-/// `public` is necessary because subscriptions are per-table, not
-/// per-row — every client sees every row. Clients filter by channel
-/// to render only what's relevant for the currently-active tab.
+/// This list is `public`: every page receives every row. That is right
+/// for the public channel and was WRONG for private messages, which
+/// used to sit here too as "pm:<idA>|<idB>" rows (2026-12-09,
+/// docs/decisions/private-messages.md). Private messages now live in the
+/// server-only `private_message`; never write one here again.
 /// Server-side rate limiting + a global row cap keep storage bounded.
-///
-/// Each chat tab in the client subscribes to changes on this table
-/// and pulls the channel-filtered subset on each update.
 #[table(name = chat_message, public)]
 pub struct ChatMessage {
     #[primary_key]
@@ -1074,9 +1069,7 @@ pub struct ChatMessage {
     /// joining against auth_record / player.
     #[index(btree)]
     pub sender: Identity,
-    /// Channel identifier — "global" or "pm:<hex_a>|<hex_b>" where
-    /// hex_a < hex_b lexicographically. Indexed so the client's
-    /// channel-filtered iteration is fast.
+    /// Always "global" (see above). Indexed.
     #[index(btree)]
     pub channel: String,
     /// Message body. Server caps at 500 chars and rejects empty.
@@ -2401,4 +2394,87 @@ pub struct HolidayTest {
     #[primary_key]
     pub id: u32,
     pub on_until_micros: i64,
+}
+
+// ============================================================================
+//   SERVER-ONLY LISTS (2026-12-09, docs/decisions/private-messages.md, B)
+// ============================================================================
+// No `public` on these three: no page can read them, with or without a
+// login. The server hands rows out through the views in views.rs, and
+// message_rules.rs says who gets which (tested: `npm run test:server`).
+// They replace what used to sit in the public lists `chat_message`
+// (its "pm:" rows), `password_reset_request` and `feedback`; those old
+// lists stay in the schema, emptied by `bootstrap_private_lists`.
+// DO NOT add `public` to one of these to "make the page see it": that
+// puts every player's private text back on every page.
+
+/// One private message between two players. Read only through the view
+/// `my_private_messages` (sender and addressee, while logged in). Deleted
+/// by `chat_cleanup` like public chat (about a minute after it was sent).
+#[table(name = private_message)]
+pub struct PrivateMessage {
+    #[primary_key]
+    #[auto_inc]
+    pub id: u64,
+    /// Indexed: the view reads "what I sent" through it, and the rate
+    /// limit counts through it.
+    #[index(btree)]
+    pub sender: Identity,
+    /// Indexed: the view reads "what was written to me" through it.
+    #[index(btree)]
+    pub recipient: Identity,
+    /// Message body. Server caps at 500 chars and rejects empty.
+    pub text: String,
+    pub sent_at: Timestamp,
+}
+
+/// A "forgot password" note for the admin. Read only through the view
+/// `admin_reset_notes`. Limits and the 30-day keep rule: message_rules.rs.
+#[table(name = reset_note)]
+pub struct ResetNote {
+    #[primary_key]
+    #[auto_inc]
+    pub id: u64,
+    /// The account name the visitor wants back (lowercased). Indexed for
+    /// "one open note per account name".
+    #[index(btree)]
+    pub username: String,
+    /// Free text from the visitor, capped by the reducer. Often holds an
+    /// e-mail address or a phone number: the reason this list is private.
+    pub message: String,
+    /// "pending" | "resolved" | "denied". Indexed: a view reads only
+    /// through indexes, and the clean-up reads the closed ones by it.
+    #[index(btree)]
+    pub status: String,
+    pub created_at: Timestamp,
+    /// When the admin answered or dismissed it; `None` while pending.
+    pub resolved_at: Option<Timestamp>,
+    /// The key the note came from (a visitor needs no account). Indexed
+    /// for "at most 3 an hour from one visitor". The zero Identity for a
+    /// note moved over from the old public list.
+    #[index(btree)]
+    pub requester: Identity,
+}
+
+/// One "💬 Report / suggest" text for the admin. Read only through the
+/// view `admin_feedback`.
+#[table(name = feedback_note)]
+pub struct FeedbackNote {
+    #[primary_key]
+    #[auto_inc]
+    pub id: u64,
+    /// Indexed for the per-sender limits in `submit_feedback`.
+    #[index(btree)]
+    pub identity: Identity,
+    /// Denormalized at submit time so the admin inbox needn't join.
+    pub username: String,
+    /// "bug" | "idea" | "other".
+    pub category: String,
+    pub message: String,
+    pub created_at: Timestamp,
+    /// "open" | "resolved". Indexed: a view reads only through indexes.
+    #[index(btree)]
+    pub status: String,
+    /// When the admin marked it handled; `None` while open.
+    pub resolved_at: Option<Timestamp>,
 }

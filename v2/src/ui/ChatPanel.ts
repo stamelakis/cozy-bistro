@@ -1,5 +1,6 @@
 import { SpacetimeClient } from "../cloud/SpacetimeClient";
 import { ensureAttnPulseStyle } from "./uiHints";
+import { incomingChatStep } from "../game/chatRules";
 
 /**
  * Always-on bottom-left chat panel — sits in the strip between the
@@ -380,6 +381,13 @@ export class ChatPanel {
   // ============================================================
 
   private onIncoming(msg: { id: bigint; channel: string; senderHex: string; senderName: string; text: string; sentAtMs: number; isMine: boolean }): void {
+    // A private message that is not this player's is dropped: not
+    // stored, no tab, no unread mark (game/chatRules.ts, tested). Before
+    // 2026-12-09 a tab opened for ANY private message that arrived, so a
+    // third player got other people's conversations on screen.
+    const myHex = (this.cloud.getMyHex() || "").toLowerCase();
+    const step = incomingChatStep(msg, myHex, this.tabs.has(msg.channel));
+    if (step.kind === "drop") return;
     // Push into the session-only in-memory store. We deliberately
     // do NOT consult the server cache for older messages — every
     // session starts with an empty log.
@@ -407,17 +415,10 @@ export class ChatPanel {
     // Auto-spawn a PM tab when we receive a message on a channel we
     // didn't already have open (the recipient may not have started
     // the conversation themselves).
-    if (msg.channel.startsWith("pm:") && !this.tabs.has(msg.channel)) {
-      // Resolve the OTHER party of the PM channel — for incoming
-      // messages from someone else, that's the sender; for our own
-      // sent messages it's whoever the channel id pairs us with.
-      const myHex = (this.cloud.getMyHex() || "").toLowerCase();
-      let otherHex = msg.senderHex.toLowerCase();
-      if (msg.isMine) {
-        const body = msg.channel.slice(3);
-        const [a, b] = body.split("|");
-        otherHex = (a?.toLowerCase() === myHex ? b : a) ?? otherHex;
-      }
+    if (step.openTabWith !== null) {
+      // The OTHER player of the conversation, as the rule worked it out
+      // from the channel's two keys.
+      const otherHex = step.openTabWith;
       const otherName = this.cloud.displayNameFor(otherHex);
       this.addTab({ channel: msg.channel, label: `@${otherName}`, closable: true, otherHex });
     }
