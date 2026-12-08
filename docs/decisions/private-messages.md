@@ -21,10 +21,11 @@ through the game's chat.
 
 ## Chosen: B (Andreas, 9 Dec 2026)
 
-Not started. Before it is built, the "done when" line below needs his
-OK (it changes what the server stores about players).
+Not started. **Approved by Andreas on 9 Dec 2026:** the "done when"
+line below, the limits on notes as proposed, and "chat only for
+logged-in players: yes".
 
-**Proposed "done when" line.** Private messages, "forgot password"
+**"Done when" line (approved).** Private messages, "forgot password"
 notes and feedback are in server-only lists. `npm run test:server` and
 `npm run test:page` pass, with new tests for "who may see a private
 message", "who may see notes and feedback" and "the chat window drops
@@ -39,17 +40,23 @@ empty after the one-time step; a note over the limit is refused.
 sees a private chat between two accounts work. Live needs his separate
 OK.
 
-**Proposed limits** (part of the line, say if you want other numbers):
-one open note per account name, at most 3 notes an hour from one
-visitor, resolved notes and resolved feedback deleted after 30 days.
+**Limits (approved, part of the line):** one open note per account
+name, at most 3 notes an hour from one visitor, resolved notes and
+resolved feedback deleted after 30 days.
 
-**One more yes/no: chat only for logged-in players?** Today a visitor
-who never signed up can send chat messages by asking the server
-directly (the page shows no chat before a login), and a ban does not
-stop a banned player who is logged out. With "yes" the server refuses
-chat from anyone who is not logged in. Honest players notice nothing.
+**Chat only for logged-in players (approved: yes, part of the line).**
+Today a visitor who never signed up can send chat messages by asking
+the server directly (the page shows no chat before a login), and a ban
+does not stop a banned player who is logged out. The server now
+refuses public and private chat from anyone who is not logged in, with
+a test; the local trial shows a request without an account refused.
 The "forgot password" form stays open to everyone, as it must.
-Recommended: yes; it is a few lines in the same change.
+
+**Staging.** The look on staging comes with the next staging publish
+(local `main` holds other unpublished server changes, Next #1 and #2).
+Do not publish to staging for this alone without his OK; until then
+the item stops at "built and tried locally" and the staging look goes
+under "Waiting on Andreas".
 
 ## What is true today
 
