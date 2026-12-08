@@ -19,6 +19,38 @@ chat that others must not see. In particular: after you reset a
 player's password in the admin panel, do NOT tell them the new password
 through the game's chat.
 
+## Chosen: B (Andreas, 9 Dec 2026)
+
+Not started. Before it is built, the "done when" line below needs his
+OK (it changes what the server stores about players).
+
+**Proposed "done when" line.** Private messages, "forgot password"
+notes and feedback are in server-only lists. `npm run test:server` and
+`npm run test:page` pass, with new tests for "who may see a private
+message", "who may see notes and feedback" and "the chat window drops
+a private message that is not the player's"; each test fails when its
+rule is taken out. On a local server with a sender, an addressee, a
+third player and a request without login: sender and addressee get the
+private message live, the other two get nothing; only the admin can
+read notes and feedback, and the admin panel still lists them and a
+password reset from a note still works; the three old public lists are
+empty after the one-time step; a note over the limit is refused.
+`/security-review` leaves no open finding. Then, on staging, Andreas
+sees a private chat between two accounts work. Live needs his separate
+OK.
+
+**Proposed limits** (part of the line, say if you want other numbers):
+one open note per account name, at most 3 notes an hour from one
+visitor, resolved notes and resolved feedback deleted after 30 days.
+
+**One more yes/no: chat only for logged-in players?** Today a visitor
+who never signed up can send chat messages by asking the server
+directly (the page shows no chat before a login), and a ban does not
+stop a banned player who is logged out. With "yes" the server refuses
+chat from anyone who is not logged in. Honest players notice nothing.
+The "forgot password" form stays open to everyone, as it must.
+Recommended: yes; it is a few lines in the same change.
+
 ## What is true today
 
 ### Private chat messages

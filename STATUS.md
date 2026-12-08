@@ -94,10 +94,11 @@ EMPTY; only Andreas can delete it (Explorer).
    "Waiting on Andreas". Not started. Once chosen: a "done when" line,
    tests and `/security-review` (a login change). Live needs his
    separate OK.
-7. [you: choose A, B or C] Private chat messages, "forgot password"
-   notes and the feedback inbox are readable by everyone. Options, B
-   recommended: `docs/decisions/private-messages.md`. Once chosen: a
-   "done when" line, tests and `/security-review` (customer data).
+7. [you: approve the "done when" line] Private chat messages, "forgot
+   password" notes and the feedback inbox become really private
+   (**Andreas chose B on 9 Dec**): server-only lists, each player gets
+   only their own. Plan and the proposed "done when" line:
+   `docs/decisions/private-messages.md`, "Chosen: B". Not started.
    Live needs his separate OK.
 
 **Waiting on Andreas:**
@@ -109,14 +110,11 @@ EMPTY; only Andreas can delete it (Explorer).
   C = sign-in through an outside service (large). Recommended: A; if
   answered before Next #2, it goes live in that same publish.
   `docs/decisions/public-passwords.md`
-- **Private messages: A, B or C?** Every page receives every private
-  chat message (a third player online even gets it as a chat tab);
-  "forgot password" notes and feedback are readable by anyone too.
-  A = hide them on the page only (small; still readable from outside).
-  B = server-only lists, each player gets only their own (1–2
-  sessions; tried small, works). C = take private chat and the form
-  out. Recommended: B. Until fixed, never tell a player a new password
-  through the game's chat. `docs/decisions/private-messages.md`
+- **Private messages (B chosen): is the "done when" line right?** It
+  is in `docs/decisions/private-messages.md`, "Chosen: B", with the
+  proposed limits on notes. Reply "ok" or what to change. And: chat
+  only for logged-in players (yes/no; recommended yes)? Until B is
+  live, never tell a player a new password through the game's chat.
 - Until the "Log out" fix is live (Next #2): do not press "Log out"
   on live or staging (the next login gets a new empty restaurant).
 - **Drinks (B chosen): is the "done when" line right?** It is in
@@ -164,7 +162,7 @@ EMPTY; only Andreas can delete it (Explorer).
 - Every page, and anyone outside the game, can read the account list
   with the scrambled passwords (weak scrambling), private chat
   messages, "forgot password" notes and feedback, on LIVE and staging.
-  His choices: Next #6, #7.
+  Next #6 (his choice) and #7 (B chosen, not built).
 - Fixed on local `main`, still so on LIVE until Next #2: "Log out",
   then a login gives a new empty restaurant (`b659ba1`, staging too);
   a second account in one browser gets the first one's game
@@ -199,6 +197,7 @@ EMPTY; only Andreas can delete it (Explorer).
   sends no mail). Idea: a "newest backup is older than 36 h" alert.
 
 ## History
+- 2026-12-09: Private messages: Andreas chose B (server-only lists, each player gets only their own; Next #7). A proposed "done when" line, limits on notes and one yes/no (chat only for logged-in players) written into `docs/decisions/private-messages.md`, "Chosen: B"; they wait for his OK. Nothing built yet.
 - 2026-12-09: Moved out of the live part to keep it short. The only live address is cozy-bistro.com. Fixed on STAGING, on LIVE with Next #2: leftover guests ate free (`6b10c28`; rare, needs an empty menu); visitors' pages try to fill the catalogs, "admin-only" console errors (`5b8b15e`). By design, tester-facing: litter no longer pays passively and unstaffed restaurants earn and spend nothing; expect "is this a bug?" feedback; the banner (`c43df82`) says why once it is live (Next #2).
 - 2026-12-09: Prep done: options for "private messages and 'forgot password' notes are not private" (was Next #7; no product code, nothing sent to or asked of live or staging). Tried on a throwaway local server (2.3.0, removed afterwards): a private message and a "forgot password" note were read back in full by a request with no login; 40 notes in a row from one visitor were all accepted, and notes are never deleted. Tried with the real chat-window code: a third player gets a tab with someone else's private message (`ChatPanel.onIncoming` never checks the pair); the passwords page had said the page shows only one's own. The feedback inbox is a public list too. Three options in `docs/decisions/private-messages.md`; recommended B (server-only lists, each player gets only their own through a "view"). B's core was tried small: views work with our library 1.12.0 on host 2.3.0, a page listening with `subscribeToAllTables` gets its own message live and a third page gets nothing. Seen on the way: chat and notes need no account, so a logged-out banned player can still chat (read, not tried); 61 lists are public, three were looked at.
 - 2026-12-08: Prep done: options for "every page can read the scrambled passwords" (was Next #6; no product code, nothing sent to live or staging). Read from the code: the account list is public, the page asks for every public list, one SHA-256 pass with a salt. Three options with cost, risk and undo in `docs/decisions/public-passwords.md`; recommended A (a server-only list for the scrambled passwords). Seen on the way: private chat messages and "forgot password" notes are public lists too (new Next #7, #8). Not checked: no try against live or staging.
