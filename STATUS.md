@@ -94,13 +94,13 @@ EMPTY; only Andreas can delete it (Explorer).
    "Waiting on Andreas". Not started. Once chosen: a "done when" line,
    tests and `/security-review` (a login change). Live needs his
    separate OK.
-7. [auto] Private chat messages, "forgot password" notes and the
-   feedback inbox become really private (Andreas chose B and approved
-   this on 9 Dec): server-only lists, each player gets only their own;
-   limits on notes; chat only for logged-in players. Done when: the
-   approved line in `docs/decisions/private-messages.md`, "Chosen: B".
-   Not started. No staging publish for this alone; live needs his
-   separate OK.
+7. [you: a look on staging after the next staging publish] Private
+   chat messages, "forgot password" notes and feedback really private
+   (B). BUILT AND TRIED ON THIS PC 9 Dec (`2a35567` + the commit
+   after); only the staging look is left. Results and the publish
+   order (it has a one-time step): "Built and tried locally" in
+   `docs/decisions/private-messages.md`. No staging publish for
+   this alone; live needs his OK.
 
 **Waiting on Andreas:**
 - **Passwords: A, B or C?** Anyone can read the accounts' scrambled
@@ -111,8 +111,12 @@ EMPTY; only Andreas can delete it (Explorer).
   C = sign-in through an outside service (large). Recommended: A; if
   answered before Next #2, it goes live in that same publish.
   `docs/decisions/public-passwords.md`
-- Until the private-messages fix is live (Next #7): never tell a
-  player a new password through the game's chat.
+- Private messages (Next #7): built, not live. Until live: never tell
+  a player a new password through the game's chat. After the next
+  staging publish, your look: two accounts chat privately, a third
+  sees nothing. One yes/no now: "forgot password" notes only for
+  names that have an account? Recommended: yes (that page, "Open
+  yes/no").
 - Until the "Log out" fix is live (Next #2): do not press "Log out"
   on live or staging (the next login gets a new empty restaurant).
 - **Drinks (B chosen): is the "done when" line right?** It is in
@@ -160,7 +164,7 @@ EMPTY; only Andreas can delete it (Explorer).
 - Every page, and anyone outside the game, can read the account list
   with the scrambled passwords (weak scrambling), private chat
   messages, "forgot password" notes and feedback, on LIVE and staging.
-  Next #6 (his choice) and #7 (B chosen, not built).
+  Next #6 (his choice) and #7 (built, not published).
 - Fixed on local `main`, still so on LIVE until Next #2: "Log out",
   then a login gives a new empty restaurant (`b659ba1`, staging too);
   a second account in one browser gets the first one's game
@@ -195,6 +199,7 @@ EMPTY; only Andreas can delete it (Explorer).
   sends no mail). Idea: a "newest backup is older than 36 h" alert.
 
 ## History
+- 2026-12-09: Private messages (B, Next #7) built and tried on this PC (`2a35567` and the commit after): server-only lists `private_message`, `reset_note`, `feedback_note` with views; rules in `message_rules.rs` (27 tests) and `game/chatRules.ts` (15 tests), every rule shown to fail a test when taken out; trial on a throwaway local server (old module → new module → one-time step; five live connections; three browser windows and the admin panel on the real page); `/security-review`: no finding. Nothing published or pushed; bindings in the repo unchanged. Left: staging look, live.
 - 2026-12-09: Andreas approved B's "done when" line for private messages, the limits on notes, and "chat only for logged-in players: yes" (Next #7, now `[auto]`). Nothing built yet.
 - 2026-12-09: Private messages: Andreas chose B (server-only lists, each player gets only their own; Next #7). A proposed "done when" line, limits on notes and one yes/no (chat only for logged-in players) written into `docs/decisions/private-messages.md`, "Chosen: B"; they wait for his OK. Nothing built yet.
 - 2026-12-09: Moved out of the live part to keep it short. The only live address is cozy-bistro.com. Fixed on STAGING, on LIVE with Next #2: leftover guests ate free (`6b10c28`; rare, needs an empty menu); visitors' pages try to fill the catalogs, "admin-only" console errors (`5b8b15e`). By design, tester-facing: litter no longer pays passively and unstaffed restaurants earn and spend nothing; expect "is this a bug?" feedback; the banner (`c43df82`) says why once it is live (Next #2).

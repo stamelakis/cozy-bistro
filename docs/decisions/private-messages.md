@@ -21,7 +21,9 @@ through the game's chat.
 
 ## Chosen: B (Andreas, 9 Dec 2026)
 
-Not started. **Approved by Andreas on 9 Dec 2026:** the "done when"
+**Built and tried on this PC (9 Dec 2026); not on staging, not live.**
+Results: "Built and tried locally" below. **Approved by Andreas on
+9 Dec 2026:** the "done when"
 line below, the limits on notes as proposed, and "chat only for
 logged-in players: yes".
 
@@ -57,6 +59,116 @@ The "forgot password" form stays open to everyone, as it must.
 Do not publish to staging for this alone without his OK; until then
 the item stops at "built and tried locally" and the staging look goes
 under "Waiting on Andreas".
+
+## Built and tried locally (9 Dec 2026)
+
+Commits `2a35567` and the one after it. Nothing was published, pushed
+or asked of live or staging. The page's generated bindings in the repo
+are unchanged (the page reads the new lists "if the bindings have
+them", so `main` still builds against today's server).
+
+**What was built.** Three server-only lists (`private_message`,
+`reset_note`, `feedback_note`) and three views: `my_private_messages`
+(each logged-in player their own), `admin_reset_notes` and
+`admin_feedback` (the admin only). Who may read and write is in
+`v2/spacetime/src/message_rules.rs`; the page's rule for the chat
+window is `v2/src/game/chatRules.ts`.
+
+**The "done when" line, point by point.**
+
+| Point | Result |
+|---|---|
+| Tests | `npm run test:server` 105 pass (27 new), `npm run test:page` 153 pass (15 new), `tsc` clean. |
+| Each test fails when its rule is taken out | Tried: 13 server rules and 4 page rules taken out one at a time; every one made 1–4 tests fail (list below). |
+| Sender and addressee get the private message live | Yes: five live connections that listen the way the page does, and three real browser windows on the real page. |
+| Third player and a request without login get nothing | Yes, also the admin and a logged-out page. Asking the server for the lists directly: refused for everyone ("no such table"). |
+| Only the admin reads notes and feedback | Yes. A player's page holds 0 notes and 0 feedback, even their own feedback. |
+| Admin panel lists them; a reset from a note works | Yes, on the real page: the panel showed 7 notes and the feedback text; "Reset" on a note closed it, the old password stopped working, the new one logged in. |
+| The three old public lists empty after the one-time step | Old server: 3 chat rows (1 private), 2 notes, 1 feedback, all readable without login. After the step: notes 0, feedback 0, chat 2 rows, both public. A second run moved nothing. |
+| A note over the limit refused | Second note for one name: refused, the page gets "A request for this account is already waiting for the admin. No need to send another." Fourth and fifth note of one visitor in an hour: refused. |
+| `/security-review` | No finding at high or medium. Notes below the bar: next list. |
+| Staging look by Andreas | Waits for the next staging publish. |
+
+Also seen working: chat without login refused ("Log in to use the
+chat"), also for a request with no key at all; a private message to a
+player who is logged out refused ("That player is not logged in right
+now"); a message to oneself is not stored; a Greek note is cut at 500
+letters, not in the middle of one; after a log out the page's private
+messages are taken away; an account that logs in on another browser
+leaves nothing readable on the old one; a new note is accepted once
+the admin answered or dismissed the old one.
+
+**Rules taken out, and the tests that caught each.** Server: anyone
+sees a private message (3), seen without login (2), anyone sees notes
+and feedback (2), any logged-in account sees them (2), chat without
+login (2), banned account chats (2), no speed limit (2), message to
+oneself (1), message to a key nobody is logged in on (2), no limit per
+visitor (3), second open note for a name (3), resolved notes never
+deleted (2), a note counts against its visitor for ever (2). Page: the
+window keeps every private message (3), a private channel is
+everybody's (4), a stranger is taken for one of the two (4), the sender
+is not checked (1).
+
+**Added beyond the plan.**
+- A "Dismiss" button on a note in the admin panel
+  (`admin_dismiss_reset_note`). With one open note per name, a junk
+  note would otherwise keep the player's real one out until a reset.
+- The speed limit on chat counts public and private messages together.
+- A private message needs an addressee who is logged in.
+- Old notes and feedback are MOVED into the new lists by the one-time
+  step, not deleted; only old private chat rows are deleted.
+
+**Limits, said plainly.**
+- "3 notes an hour from one visitor" counts per browser key. A script
+  can take a new key for every request, so it stops a person, not a
+  script. What a script can still do is fill the admin's list with
+  notes for made-up account names (it could before, without any
+  limit). Cheap to close if wanted: accept a note only for a name that
+  has an account (account names are public already).
+- The feedback form still takes texts without a login (unchanged).
+- Below the bar in the security review: the two refusal texts tell a
+  caller that a name has an open note, and that a key is not logged
+  in. Both facts are in the public account list anyway.
+- `chat_message` stays in use for PUBLIC chat. It is "empty of private
+  messages", not empty.
+
+**Open yes/no: take a "forgot password" note only for a name that
+has an account?** Not part of the approved line, so not built.
+- *Today (and as built):* the form takes a note for any name typed,
+  also one no account has. A person is held to 3 notes an hour. A
+  script is not (it takes a new key each time), so it could fill your
+  admin list with notes for made-up names. You would see junk rows and
+  press "Dismiss" on each; no player's data is at risk.
+- *Yes:* the server refuses a note for a name without an account, with
+  "No account by that name". Together with "one open note per name",
+  the list can never hold more open notes than there are accounts. A
+  player who mistypes their name is told at once instead of waiting
+  for an answer that never comes. It gives nothing away: account names
+  are public already. Small (one rule with a test, one line in the
+  reducer), can be undone any time.
+- *No:* nothing changes; junk is possible but harmless.
+- **Recommended: yes.** It would ride along with the publish.
+
+**Not tried.**
+- An old page (bindings from before) against the new server. Expect it
+  to break until the page update, like every schema change: publish
+  the server and push the page back to back.
+- The 30-day deletion on a running server. The rule is tested, and
+  the tick that applies it was seen doing its other job: a private
+  message was gone from the server 5 minutes after it was sent.
+- Many players online at once.
+- The first on-screen run stopped before the chat step: one page was
+  not ready when asked. Why was not found (tests were running on the
+  PC at the same time); the second run, alone, went through.
+
+**Publish order (for Next #2 or the next staging publish).**
+1. Publish the server module.
+2. Once, by hand: `spacetime call --server <server> <database>
+   bootstrap_private_lists`, then read the server log line "moved N
+   note(s) and N feedback text(s) … deleted N old private message(s)".
+3. `spacetime generate`, build the page, push. Steps 1–3 back to back.
+4. Afterwards the "may be missing" casts in `SpacetimeClient.ts`
+   (`ServerViews`, `adminDismissResetNote`) can go.
 
 ## What is true today
 

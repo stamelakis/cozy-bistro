@@ -92,21 +92,21 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
   in, a game named for another account is deleted and the page loads anew once; until then nothing is sent,
   written, mixed or removed. No name = whoever logs in first (`savedGameRules.ts`, `staffRosterRules.ts`,
   tested). Rejected: swapping the game in on a running page, emptying the browser at "Log out". Same page.
-- **Money rules are pure functions with tests (guest wishes, 2026-11-23):** `wish_rules.rs` decides and
-  returns "what to write"; `restaurant_sim.rs` only reads rows and applies it. The $60-a-game-day ceiling
-  comes from the pause (min 120 s) stamped on EVERY wish event in `restaurant.last_wish_micros`; change a
-  number there and a test fails. Rejected: rules inline in the reducers (untestable on the PC), a per-day
-  counter (a second thing to reset).
-- **Page code for a new server field goes in as "may be missing" first (guest wishes, 2026-11-23):**
-  an optional type for the new columns and a cast for the new reducers let the page build with bindings
-  from before AND after the schema change, so it can sit on `main` while the regenerated bindings wait
-  for the server publish. Rejected: committing the bindings early (a push would break the live page).
-  Optional types come out once both are live (`520a41c`).
-- **Holiday event = a date check + a username-keyed table (Christmas 2026):** on between fixed UTC
-  dates or while the admin test switch's "on until" is in the future; progress in `holiday_progress` by
-  username (identity changes per device; resets must not take the keepsake). Rejected: a scheduled
-  start/stop job (bootstrap to forget), keepsake as an achievement (wiped by resets), a money prize.
-  Code says "holiday", never "season" (= the reset cycle).
+- **Private messages, password notes and feedback are server-only lists (2026-12-09):** `private_message`, `reset_note`,
+  `feedback_note` never get `public`; a caller gets its part through `views.rs`, by the rules in `message_rules.rs` (tested).
+  Chat needs a login. Rejected: public lists hidden by the page (anyone can ask the server). `docs/decisions/private-messages.md`
+- **Money rules are pure functions with tests (guest wishes, 2026-11-23):** `wish_rules.rs` decides and returns "what to
+  write"; `restaurant_sim.rs` only reads rows and applies it. The $60-a-game-day ceiling comes from the pause (min 120 s)
+  stamped on EVERY wish event in `restaurant.last_wish_micros`; change a number there and a test fails. Rejected: rules
+  inline in the reducers (untestable on the PC), a per-day counter (a second thing to reset).
+- **Page code for a new server field goes in as "may be missing" first (guest wishes, 2026-11-23):** an optional type for
+  the new columns and a cast for the new reducers let the page build with bindings from before AND after the schema change,
+  so it can sit on `main` while the regenerated bindings wait for the server publish. Rejected: committing the bindings
+  early (a push would break the live page). Optional types come out once both are live (`520a41c`).
+- **Holiday event = a date check + a username-keyed table (Christmas 2026):** on between fixed UTC dates or while the admin
+  test switch's "on until" is in the future; progress in `holiday_progress` by username (identity changes per device; resets
+  must not take the keepsake). Rejected: a scheduled start/stop job (bootstrap to forget), keepsake as an achievement (wiped
+  by resets), a money prize. Code says "holiday", never "season" (= the reset cycle).
 - **Lives at `C:\Users\andre\Restaurant Game`, outside OneDrive (since 2026-11-22):**
   OneDrive couldn't sync code projects (3,607 sync problems). Backup is git + GitHub. Don't move it back.
 - **Backend is self-hosted with a nightly prune and a hard disk cap (2026-11-22).** SpacetimeDB's log
