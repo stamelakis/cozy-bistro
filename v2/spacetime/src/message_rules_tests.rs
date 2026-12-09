@@ -117,18 +117,25 @@ fn no_private_message_to_a_key_without_login() {
 
 #[test]
 fn a_first_note_is_accepted() {
-    assert_eq!(may_file_note(false, 0), Ok(()));
+    assert_eq!(may_file_note(true, false, 0), Ok(()));
+}
+
+#[test]
+fn a_note_needs_a_name_that_has_an_account() {
+    assert_eq!(may_file_note(false, false, 0), Err(NoteRefusal::NoSuchAccount));
+    // Whatever else is true of the name.
+    assert_eq!(may_file_note(false, true, 0), Err(NoteRefusal::NoSuchAccount));
 }
 
 #[test]
 fn one_open_note_per_account_name() {
-    assert_eq!(may_file_note(true, 0), Err(NoteRefusal::NameHasOpenNote));
+    assert_eq!(may_file_note(true, true, 0), Err(NoteRefusal::NameHasOpenNote));
 }
 
 #[test]
 fn at_most_three_notes_an_hour_from_one_visitor() {
-    assert_eq!(may_file_note(false, NOTES_PER_VISITOR - 1), Ok(()));
-    assert_eq!(may_file_note(false, NOTES_PER_VISITOR), Err(NoteRefusal::VisitorOverLimit));
+    assert_eq!(may_file_note(true, false, NOTES_PER_VISITOR - 1), Ok(()));
+    assert_eq!(may_file_note(true, false, NOTES_PER_VISITOR), Err(NoteRefusal::VisitorOverLimit));
     assert_eq!(NOTES_PER_VISITOR, 3);
 }
 
@@ -182,6 +189,8 @@ struct Note {
 struct World {
     /// (key, is_admin, banned) for every account open on a key.
     logged_in: Vec<(Key, bool, bool)>,
+    /// Every account name there is, logged in or not.
+    account_names: Vec<&'static str>,
     messages: Vec<Message>,
     public_chat: Vec<(Key, &'static str, i64)>,
     notes: Vec<Note>,
@@ -247,11 +256,12 @@ impl World {
 
     /// reducers/auth.rs `request_password_reset`.
     fn file_note(&mut self, by: Key, name: &'static str, now: i64) -> Result<(), NoteRefusal> {
+        let name_has_account = self.account_names.contains(&name);
         let name_has_open_note = self.notes.iter().any(|n| n.name == name && n.resolved.is_none());
         let recent = self.notes.iter()
             .filter(|n| n.by == by && note_counts_against_visitor(n.filed, now))
             .count();
-        may_file_note(name_has_open_note, recent)?;
+        may_file_note(name_has_account, name_has_open_note, recent)?;
         self.notes.push(Note { name, by, filed: now, resolved: None });
         Ok(())
     }
@@ -270,11 +280,16 @@ impl World {
 }
 
 /// Alice, Bob and Carol are logged in; `dunnin` (key 100) is the admin.
+/// The one-letter names are accounts too, of players who are away.
 const ADMIN: Key = 100;
 
 fn world() -> World {
     World {
         logged_in: vec![(ALICE, false, false), (BOB, false, false), (CAROL, false, false), (ADMIN, true, false)],
+        account_names: vec![
+            "alice", "bob", "carol", "dunnin",
+            "a", "b", "c", "d", "e", "f", "g", "h", "w", "x", "y", "z",
+        ],
         ..World::default()
     }
 }
@@ -379,6 +394,42 @@ fn story_forty_notes_in_a_row_no_longer_get_in() {
     }
     assert_eq!(accepted, 3);
     assert_eq!(w.notes.len(), 3);
+}
+
+#[test]
+fn story_made_up_names_never_reach_the_admins_list() {
+    // Before 9 Dec 2026 a script could file notes for names nobody has,
+    // three an hour from every new key, without end.
+    let mut w = world();
+    let made_up = ["nobody1", "nobody2", "nobody3", "alise", "b0b"];
+    for (i, name) in made_up.into_iter().enumerate() {
+        // A new key every time: the per-visitor limit never bites.
+        assert_eq!(w.file_note(1000 + i as Key, name, i as i64 * SECOND), Err(NoteRefusal::NoSuchAccount));
+    }
+    assert!(w.notes.is_empty());
+    assert!(w.view_notes(ADMIN).is_empty());
+
+    // A refused name does not use up the visitor's hour: after the typo,
+    // the real name goes through.
+    assert_eq!(w.file_note(VISITOR, "alise", MINUTE), Err(NoteRefusal::NoSuchAccount));
+    assert_eq!(w.file_note(VISITOR, "alice", MINUTE + SECOND), Ok(()));
+    assert_eq!(w.view_notes(ADMIN), vec!["alice"]);
+}
+
+#[test]
+fn story_open_notes_never_outnumber_the_accounts() {
+    let mut w = world();
+    let mut names = w.account_names.clone();
+    names.extend(["ghost", "nobody", "zzz"]);
+    // Every name, real or not, asked for three times, each from a new key.
+    let mut key: Key = 2000;
+    for round in 0..3 {
+        for name in &names {
+            key += 1;
+            let _ = w.file_note(key, *name, round * MINUTE);
+        }
+    }
+    assert_eq!(w.notes.len(), w.account_names.len());
 }
 
 #[test]

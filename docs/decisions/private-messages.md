@@ -78,8 +78,8 @@ window is `v2/src/game/chatRules.ts`.
 
 | Point | Result |
 |---|---|
-| Tests | `npm run test:server` 105 pass (27 new), `npm run test:page` 153 pass (15 new), `tsc` clean. |
-| Each test fails when its rule is taken out | Tried: 13 server rules and 4 page rules taken out one at a time; every one made 1–4 tests fail (list below). |
+| Tests | `npm run test:server` 108 pass (30 new), `npm run test:page` 153 pass (15 new), `tsc` clean. |
+| Each test fails when its rule is taken out | Tried: 14 server rules and 4 page rules taken out one at a time; every one made 1–4 tests fail (list below). |
 | Sender and addressee get the private message live | Yes: five live connections that listen the way the page does, and three real browser windows on the real page. |
 | Third player and a request without login get nothing | Yes, also the admin and a logged-out page. Asking the server for the lists directly: refused for everyone ("no such table"). |
 | Only the admin reads notes and feedback | Yes. A player's page holds 0 notes and 0 feedback, even their own feedback. |
@@ -103,7 +103,8 @@ sees a private message (3), seen without login (2), anyone sees notes
 and feedback (2), any logged-in account sees them (2), chat without
 login (2), banned account chats (2), no speed limit (2), message to
 oneself (1), message to a key nobody is logged in on (2), no limit per
-visitor (3), second open note for a name (3), resolved notes never
+visitor (3), second open note for a name (3), a note for a name no
+account has (3), resolved notes never
 deleted (2), a note counts against its visitor for ever (2). Page: the
 window keeps every private message (3), a private channel is
 everybody's (4), a stranger is taken for one of the two (4), the sender
@@ -121,10 +122,12 @@ is not checked (1).
 **Limits, said plainly.**
 - "3 notes an hour from one visitor" counts per browser key. A script
   can take a new key for every request, so it stops a person, not a
-  script. What a script can still do is fill the admin's list with
-  notes for made-up account names (it could before, without any
-  limit). Cheap to close if wanted: accept a note only for a name that
-  has an account (account names are public already).
+  script. Since the rule below ("only for a name that has an account")
+  a script can at most leave ONE open note for each real account name,
+  never more.
+- A player who forgot their account NAME can no longer send a note
+  (the form used to say "best guess"). They reach the admin another
+  way: Discord, or the feedback form.
 - The feedback form still takes texts without a login (unchanged).
 - Below the bar in the security review: the two refusal texts tell a
   caller that a name has an open note, and that a key is not logged
@@ -132,9 +135,17 @@ is not checked (1).
 - `chat_message` stays in use for PUBLIC chat. It is "empty of private
   messages", not empty.
 
-**Open yes/no: take a "forgot password" note only for a name that
-has an account?** Not part of the approved line, so not built.
-- *Today (and as built):* the form takes a note for any name typed,
+**A note only for a name that has an account: yes (Andreas, 9 Dec
+2026). Built and tried on this PC the same day.** The server answers
+"No account with that name. Check the spelling and try again." and
+stores nothing (`NoteRefusal::NoSuchAccount` in `message_rules.rs`).
+The form no longer invites a guess: "Enter your username exactly".
+Tried: 3 new tests, all 3 fail with the rule taken out; on a local
+server a made-up name, a name with a typo and ten made-up names from
+ten new keys were refused, the real name (in capitals, with spaces
+around it) was accepted, and one note was stored; on the real page
+the form showed the refusal. What was put to him:
+- *Before:* the form took a note for any name typed,
   also one no account has. A person is held to 3 notes an hour. A
   script is not (it takes a new key each time), so it could fill your
   admin list with notes for made-up names. You would see junk rows and
@@ -147,7 +158,7 @@ has an account?** Not part of the approved line, so not built.
   are public already. Small (one rule with a test, one line in the
   reducer), can be undone any time.
 - *No:* nothing changes; junk is possible but harmless.
-- **Recommended: yes.** It would ride along with the publish.
+- **Recommended: yes.** It rides along with the publish.
 
 **Not tried.**
 - An old page (bindings from before) against the new server. Expect it

@@ -136,6 +136,9 @@ pub const RESOLVED_KEEP_MICROS: i64 = 30 * 24 * 60 * 60 * 1_000_000; // 30 days
 /// Why a "forgot password" note is turned away. Nothing is stored.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoteRefusal {
+    /// Nobody has an account under this name (Andreas's call, 9 Dec 2026:
+    /// made-up names must not fill the admin's list).
+    NoSuchAccount,
     /// The admin has not answered the note this account name already has.
     NameHasOpenNote,
     /// This visitor filed `NOTES_PER_VISITOR` notes within the last hour.
@@ -148,12 +151,23 @@ pub fn note_counts_against_visitor(filed_micros: i64, now_micros: i64) -> bool {
     now_micros - filed_micros < NOTE_WINDOW_MICROS
 }
 
-/// May a new note be filed? `name_has_open_note`: an unanswered note for
-/// the same account name exists. `visitor_recent_notes`: how many notes of
-/// this visitor still count (`note_counts_against_visitor`).
-pub fn may_file_note(name_has_open_note: bool, visitor_recent_notes: usize) -> Result<(), NoteRefusal> {
+/// May a new note be filed? `name_has_account`: an account with this name
+/// exists. `name_has_open_note`: an unanswered note for the same account
+/// name exists. `visitor_recent_notes`: how many notes of this visitor
+/// still count (`note_counts_against_visitor`).
+///
+/// With the first two together, the admin's list never holds more open
+/// notes than there are accounts.
+pub fn may_file_note(
+    name_has_account: bool,
+    name_has_open_note: bool,
+    visitor_recent_notes: usize,
+) -> Result<(), NoteRefusal> {
     if visitor_recent_notes >= NOTES_PER_VISITOR {
         return Err(NoteRefusal::VisitorOverLimit);
+    }
+    if !name_has_account {
+        return Err(NoteRefusal::NoSuchAccount);
     }
     if name_has_open_note {
         return Err(NoteRefusal::NameHasOpenNote);

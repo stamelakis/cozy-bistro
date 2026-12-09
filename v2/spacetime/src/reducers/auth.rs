@@ -391,13 +391,16 @@ pub fn request_password_reset(ctx: &ReducerContext, username: String, message: S
     let truncated_msg: String = message.trim().chars().take(RESET_MESSAGE_MAX_LEN).collect();
 
     let now = ctx.timestamp.to_micros_since_unix_epoch();
+    let name_has_account = ctx.db.auth_record().username().find(&username_lc).is_some();
     let name_has_open_note = ctx.db.reset_note().username().filter(&username_lc)
         .any(|n| n.status == message_rules::NOTE_PENDING);
     let visitor_recent_notes = ctx.db.reset_note().requester().filter(ctx.sender)
         .filter(|n| message_rules::note_counts_against_visitor(n.created_at.to_micros_since_unix_epoch(), now))
         .count();
-    match message_rules::may_file_note(name_has_open_note, visitor_recent_notes) {
+    match message_rules::may_file_note(name_has_account, name_has_open_note, visitor_recent_notes) {
         Ok(()) => {}
+        Err(NoteRefusal::NoSuchAccount) => return Err(
+            "No account with that name. Check the spelling and try again.".into()),
         Err(NoteRefusal::NameHasOpenNote) => return Err(
             "A request for this account is already waiting for the admin. No need to send another.".into()),
         Err(NoteRefusal::VisitorOverLimit) => return Err(

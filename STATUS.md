@@ -114,9 +114,7 @@ EMPTY; only Andreas can delete it (Explorer).
 - Private messages (Next #7): built, not live. Until live: never tell
   a player a new password through the game's chat. After the next
   staging publish, your look: two accounts chat privately, a third
-  sees nothing. One yes/no now: "forgot password" notes only for
-  names that have an account? Recommended: yes (that page, "Open
-  yes/no").
+  sees nothing.
 - Until the "Log out" fix is live (Next #2): do not press "Log out"
   on live or staging (the next login gets a new empty restaurant).
 - **Drinks (B chosen): is the "done when" line right?** It is in
@@ -199,6 +197,7 @@ EMPTY; only Andreas can delete it (Explorer).
   sends no mail). Idea: a "newest backup is older than 36 h" alert.
 
 ## History
+- 2026-12-09: "Forgot password" notes only for a name that has an account (Andreas: yes). Rule `NoteRefusal::NoSuchAccount` in `message_rules.rs`, 3 tests that fail without it; tried on a throwaway local server and on the real form ("No account with that name…"); the form no longer says "best guess". A player who forgot their NAME now reaches the admin by Discord or the feedback form. Not published, not pushed.
 - 2026-12-09: Private messages (B, Next #7) built and tried on this PC (`2a35567` and the commit after): server-only lists `private_message`, `reset_note`, `feedback_note` with views; rules in `message_rules.rs` (27 tests) and `game/chatRules.ts` (15 tests), every rule shown to fail a test when taken out; trial on a throwaway local server (old module → new module → one-time step; five live connections; three browser windows and the admin panel on the real page); `/security-review`: no finding. Nothing published or pushed; bindings in the repo unchanged. Left: staging look, live.
 - 2026-12-09: Andreas approved B's "done when" line for private messages, the limits on notes, and "chat only for logged-in players: yes" (Next #7, now `[auto]`). Nothing built yet.
 - 2026-12-09: Private messages: Andreas chose B (server-only lists, each player gets only their own; Next #7). A proposed "done when" line, limits on notes and one yes/no (chat only for logged-in players) written into `docs/decisions/private-messages.md`, "Chosen: B"; they wait for his OK. Nothing built yet.

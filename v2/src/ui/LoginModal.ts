@@ -293,11 +293,13 @@ export class LoginModal {
   private renderForgot(): void {
     const desc = document.createElement("div");
     desc.innerHTML =
-      "Lost your password or unsure of your username? Tell us what you remember and the admin will reach out to help reset.";
+      "Lost your password? Enter your username exactly, tell us what you remember, and the admin will reach out to help reset.";
     Object.assign(desc.style, { fontSize: "12px", opacity: "0.75", marginBottom: "14px" } as Partial<CSSStyleDeclaration>);
     this.body.appendChild(desc);
 
-    const userInput = this.makeInput("Username (best guess)", "username", false);
+    // Since 2026-12-09 the server takes a note only for a name that has
+    // an account, so the form no longer invites a guess.
+    const userInput = this.makeInput("Username", "username", false);
     this.body.appendChild(userInput.wrap);
 
     const msgWrap = document.createElement("label");
@@ -330,7 +332,7 @@ export class LoginModal {
       const u = userInput.input.value.trim();
       const m = msgArea.value.trim();
       if (!u) {
-        this.flash("Please enter a username (your best guess is fine)", "error");
+        this.flash("Please enter your username", "error");
         return;
       }
       this.setBusy(true, "Sending…");
