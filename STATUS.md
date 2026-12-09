@@ -96,8 +96,8 @@ EMPTY; only Andreas can delete it (Explorer).
    separate OK.
 7. [you: a look on staging after the next staging publish] Private
    chat messages, "forgot password" notes and feedback really private
-   (B). BUILT AND TRIED ON THIS PC 9 Dec (`2a35567` + the commit
-   after); only the staging look is left. Results and the publish
+   (B). BUILT AND TRIED ON THIS PC 9 Dec (`2a35567`, `1a31015`,
+   `af23457`); only the staging look is left. Results and the publish
    order (it has a one-time step): "Built and tried locally" in
    `docs/decisions/private-messages.md`. No staging publish for
    this alone; live needs his OK.
