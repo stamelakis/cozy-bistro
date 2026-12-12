@@ -3,7 +3,8 @@
 Updated: 2026-12-12
 
 **Status:** ✅ LIVE UPDATED on 12 Dec 2026, 14:58 UTC. Server (`dunnin`
-and `dunnin-staging`) and page (`82ff67c`; `main` = `staging` on GitHub)
+and `dunnin-staging`) and page (`82ff67c`; staging has since moved on,
+see "In progress")
 now carry everything built since 23 Nov: the Christmas event (off until
 15 Dec, UTC), the "Log out" fix, the shared-browser, saved-game and
 staff fixes, the new-restaurant changes, the faster opening, the "why is
