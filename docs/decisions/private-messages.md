@@ -21,7 +21,11 @@ through the game's chat.
 
 ## Chosen: B (Andreas, 9 Dec 2026)
 
-**Built and tried on this PC (9 Dec 2026); not on staging, not live.**
+**ON STAGING AND LIVE since 12 Dec 2026, 14:57 UTC** (it rode along
+with the live publish Andreas ordered that day; the one-time step ran
+on both and found the old lists empty: 0 moved, 0 deleted). Not yet
+seen by Andreas on screen; his check is in STATUS.md.
+**Built and tried on this PC (9 Dec 2026).**
 Results: "Built and tried locally" below. **Approved by Andreas on
 9 Dec 2026:** the "done when"
 line below, the limits on notes as proposed, and "chat only for

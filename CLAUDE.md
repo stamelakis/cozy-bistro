@@ -35,8 +35,7 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
 - 🚨 `spacetime sql` (CLI v2.3) **UPDATE ignores the WHERE clause** — it
   updated every row in the table. SELECT respects WHERE; DELETE worked in
   nuke-prod.sh. NEVER use SQL UPDATE on live data; write a reducer.
-- PowerShell `git commit -m` with $-signs/quotes/colons in the message breaks
-  as pathspecs. ALWAYS write the message to a scratch file and `git commit -F`.
+- PowerShell `git commit -m` breaks on $-signs/quotes/colons (read as pathspecs): message in a scratch file, `git commit -F`.
 - New table columns: append LAST with `#[default(...)]` or publish aborts
   (mid-struct = manual migration). Option<String> uses `#[default(None::<String>)]`.
 - `init` runs once per DB lifetime: new scheduled tables need an idempotent
@@ -59,8 +58,9 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
   (empty restaurant, "Tried to read 65536 byte(s)"). Publish the server
   and push the regenerated page back to back; never commit regenerated
   bindings to `main` before the server is published.
-- `spacetime` CLI: its default server is NOT the local one. For a local
-  test always pass `--server http://127.0.0.1:3000`.
+- `spacetime` CLI: its default server is NOT the local one; for a local test pass `--server http://127.0.0.1:3000`.
+- A stale Rust build cache gives false test results (3 false failures before the 12 Dec publish). Before a
+  publish: `cargo clean --manifest-path spacetime/rules-tests/Cargo.toml` in `v2/`, and touch `spacetime/src/lib.rs`.
 
 ## Decisions (do not undo casually)
 - **The guest tick's write-back must not undo what a helper saved (2026-11-29):** `tick_guest_state`

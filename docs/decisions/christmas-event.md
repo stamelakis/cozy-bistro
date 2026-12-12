@@ -317,3 +317,14 @@ only got 1 point but served several". Read-only look at staging:
     it does on Andreas's next visit.
 - Found on the way, NOT fixed: the same write-back also wipes the list
   of plates a guest reserved. See `docs/decisions/vanishing-plates.md`.
+
+## Live, 12 Dec 2026
+
+Andreas chose "go live now" without a second try on staging. Server
+published to `dunnin-staging` and `dunnin` at 14:57 UTC after a backup
+by hand; page `82ff67c` on `main` and `staging`. `holiday_progress` and
+`holiday_test` exist on live and are empty, so the event is off until
+the dates switch it on (15 Dec, UTC). Still open: his try on staging
+(the freeze, the winter look B), the look on 15 Dec that it switched on
+by itself, and on 7 Jan that it ended. Record: STATUS.md, History,
+2026-12-12.

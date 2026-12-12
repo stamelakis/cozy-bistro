@@ -1,16 +1,22 @@
 # STATUS — Cozy Bistro 3D
 
-Updated: 2026-12-09
+Updated: 2026-12-12
 
-**Status:** ✅ THE GAME IS BACK since 2026-11-23, from zero, on our own
-server: SpacetimeDB 2.3.0 on the shared Hetzner box, players' address
-`wss://db.cozy-bistro.com`. Live (cozy-bistro.com) and staging connect;
-`dunnin` (the admin) is signed up on both.
-LIVE has a second account with a restaurant (id 4097, played 10 minutes
-on 23 Nov); who it is, is not known. Runbook, design and all test
-results: `ops/backend/README.md`. Testers were told on 29 Nov. **By
-2 Dec: no new account, no feedback**
-(`docs/decisions/tester-feedback.md`).
+**Status:** ✅ LIVE UPDATED on 12 Dec 2026, 14:58 UTC. Server (`dunnin`
+and `dunnin-staging`) and page (`82ff67c`; `main` = `staging` on GitHub)
+now carry everything built since 23 Nov: the Christmas event (off until
+15 Dec, UTC), the "Log out" fix, the shared-browser, saved-game and
+staff fixes, the new-restaurant changes, the faster opening, the "why is
+nothing happening" banner, and private messages, notes and feedback in
+server-only lists. Checked without a login only; the checks behind a
+login are Andreas's (below). The game runs on our own server since
+23 Nov (SpacetimeDB 2.3.0, `wss://db.cozy-bistro.com`); runbook and test
+results: `ops/backend/README.md`.
+
+**Players on live:** 3 accounts: `dunnin` (admin), `11111111111`
+(23 Nov, restaurant 4097), and **`arnehuo`, signed up 6 Dec**; a
+non-admin page was open on live on 12 Dec at 13:50 UTC. Tester feedback
+so far: none (`docs/decisions/tester-feedback.md`).
 
 **In progress / unfinished:** nothing.
 
@@ -18,130 +24,117 @@ Leftover: the old folder `…\OneDrive\Documents\Restaurant Game` is
 EMPTY; only Andreas can delete it (Explorer).
 
 **Disk growth:**
-- **2 Dec 09:57 UTC: 216 MB of 7.8 GB (3%)**; the nightly job prunes
-  the log and makes a backup (25–29 MB). Live's log grows about 9 MB
-  a day. Growth with real players is NOT measured: nobody played.
+- **12 Dec 14:57 UTC: 215 MB of 7.8 GB (3%)**; logs 95 MB live, 91 MB
+  staging; a backup every night (28 MB), plus one by hand before the
+  publish (`cozybistro-20261212-145722`). Growth with real players is
+  NOT measured.
 - **Which folder is which:** `/opt/cozy-bistro/data/replicas/2000003` is
-  LIVE, `2000001` is STAGING (checked 2 Dec). Live is awake about 19 h
-  a day: any opened page wakes it until the 03:32 UTC restart.
+  LIVE, `2000001` is STAGING. Live is awake about 19 h a day: any opened
+  page wakes it until the 03:32 UTC restart.
 - Next reading (a week after the next Discord post): `df -m
   /opt/cozy-bistro/data`, `du -sm /opt/cozy-bistro/data/replicas/*/clog`.
 
 **Next:**
-1. [you: try the Christmas event on staging] Christmas (holiday) event,
-   SMALL version (plan 1a 2a 3a, `docs/decisions/christmas-event.md`:
-   15 Dec–6 Jan UTC, Christmas snow, winter street look, serve 200
-   guests → Winter Lodge theme kept for good). WIP: ON STAGING since
-   29 Nov 09:20 UTC: server on `dunnin-staging`, page from the
-   staging-only commit `61e82d9` (`main` at `84bca61` + new bindings).
-   `main` itself is NOT pushed (its commits are on GitHub as parents of
-   `61e82d9`) and LIVE is untouched. First try, 29 Nov 14:24 UTC, gave
-   3 points (`docs/decisions/christmas-event.md`, "Feedback, 29 Nov"):
-   #3 idle staff FIXED on staging (`5b8b15e`, empty catalogs), #1 a
-   10–20 s freeze NOT reproduced, #2 poor look → he picked B (snow +
-   decorations), built in `84bca61` (`v2/src/scene/WinterDecor.ts`),
-   on staging, not yet seen by him. His steps: under "Waiting on
-   Andreas". Staging's server also has the leftover-guest fix
-   (`6b10c28`) since 29 Nov 16:41 UTC.
-2. [you: OK on screen for the live publish] (after #1) Live: tunnel,
-   publish `dunnin` (this also takes the leftover-guest fix `6b10c28`
-   live), bring the bindings to `main`
-   (`git merge --ff-only <staging tip>`, then one NEW commit on top,
-   because Pages deploys a commit only once), `git push origin main
-   main:staging` in one go, check both `index-*.js` names. Event stays
-   off until 15 Dec. Target: by 12 Dec. Then a look on 15 Dec that it
-   switched on by itself, and on 7 Jan that it ended. Done when: the
-   "Done when" line in the decision page. This push also takes the
-   "why is nothing happening" banner live (built 2 Dec, `c43df82`,
-   on local `main` only): after it, look at the live page once with a
-   restaurant that has no waiter. It also takes the new-restaurant
-   changes live (Auto-shop ON, doors closed, the chef back after any
-   reload: `2aabbed`, `0c0d7f9`): sign up one fresh account on live
-   after it and see the chef and the CLOSED door. And the faster
-   opening, steps A and B (`6a34e4f`, `5f35015`): time one first visit
-   on live after it (`node ops/loadtime/visitor.mjs`) and type in the
-   login form while the bar moves. And the staff fix (`de82ccf`), the
-   saved-game fix (`8a233fa`) and its leftovers (`0c4255d`). And the
-   "Log out" fix (`b659ba1`, changes the account table): after it,
-   log a test account out and in on live: same restaurant. And the
-   shared-browser fix (`c63501a`): after it, log a second test
-   account in on a browser the first one played in: its own staff.
-3. [auto] (after #2) Fix "plates vanish after use" (Andreas chose A
-   and approved this line, 29 Nov; `docs/decisions/vanishing-plates.md`).
-   The plate note survives the guest tick's write-back, as a rule with
-   a test, after a look at why the page changes plate counts by
-   itself. Done when: `npm run test:server` has a test that fails
-   without the fix; on a local server with plates in stock, a guest's
-   used plates come back dirty when the guest leaves, a dirty pile
-   shows, washing makes them clean again and the total stays the same
-   over 10 visits with the page open; then on staging Andreas sees
-   plates being washed. Live needs his separate OK.
-4. [you: approve the "done when" line] Drinks sell from day one
+1. [you: 10 minutes on live, with logins] The checks of the 12 Dec
+   publish that need a login: steps under "Waiting on Andreas".
+2. [auto] Fix "plates vanish after use" (Andreas chose A and approved
+   this line, 29 Nov; `docs/decisions/vanishing-plates.md`). The plate
+   note survives the guest tick's write-back, as a rule with a test,
+   after a look at why the page changes plate counts by itself. Done
+   when: `npm run test:server` has a test that fails without the fix;
+   on a local server with plates in stock, a guest's used plates come
+   back dirty when the guest leaves, a dirty pile shows, washing makes
+   them clean again and the total stays the same over 10 visits with
+   the page open; then on staging Andreas sees plates being washed.
+   Live needs his separate OK.
+3. [you: a look on 15 Dec and on 7 Jan] The Christmas event switches on
+   by itself on cozy-bistro.com on 15 Dec and off after 6 Jan (UTC).
+   This closes the "Done when" line in
+   `docs/decisions/christmas-event.md`.
+4. [you: try the Christmas event on staging, best before 15 Dec] It
+   went live without his second try (his call, 12 Dec). Still open from
+   his first try on 29 Nov: a 10–20 s freeze at the switch (not
+   reproduced) and the winter look B (`84bca61`), which he has not seen.
+   Steps under "Waiting on Andreas".
+5. [you: approve the "done when" line] Drinks sell from day one
    (**Andreas chose B on 2 Dec**): with no bar, about half the table
    guests add a drink and the chef makes it; with a bar and a barman
    nothing changes. Server and page, a money rule. Plan and the
    proposed "done when" line: `docs/decisions/drinks-without-barman.md`,
    "Chosen: B". Not started. Live needs his separate OK.
-5. [you: approve] Two small screen fixes seen on the way
+6. [you: approve] Two small screen fixes seen on the way
    (`docs/decisions/tester-feedback.md`, "Seen on the way"): on a phone
    the bottom bar's Recipes button brings the sheet up as a bare title
    bar; on PC the Recipes dropdown jumps over the top bar half a second
    after opening (may be the test browser's size; check first). Done
    when: both open properly on a local run, phone and PC size.
-6. [you: choose A, B or C] Hide the scrambled passwords (public
+7. [you: choose A, B or C] Hide the scrambled passwords (public
    account table). Options and the recommendation (A) in
    `docs/decisions/public-passwords.md`; the question is under
    "Waiting on Andreas". Not started. Once chosen: a "done when" line,
    tests and `/security-review` (a login change). Live needs his
    separate OK.
-7. [you: a look on staging after the next staging publish] Private
-   chat messages, "forgot password" notes and feedback really private
-   (B). BUILT AND TRIED ON THIS PC 9 Dec (`2a35567`, `1a31015`,
-   `af23457`); only the staging look is left. Results and the publish
-   order (it has a one-time step): "Built and tried locally" in
-   `docs/decisions/private-messages.md`. No staging publish for
-   this alone; live needs his OK.
+8. [you: approve] Tidy-up, page only: take out the "may be missing"
+   casts now that server and page are both live (`ServerViews`,
+   `adminDismissResetNote` and the holiday tables in
+   `SpacetimeClient.ts`). Done when: `tsc`, `npm run test:page` and the
+   build pass and the page still connects on a local run.
 
 **Waiting on Andreas:**
-- **Passwords: A, B or C?** Anyone can read the accounts' scrambled
-  passwords; weak ones can be guessed at home, the admin's too.
-  A = move them to a server-only list (small, players notice nothing;
-  afterwards you change the `dunnin` password once). B = A plus slow
-  scrambling and a pause after wrong tries (2–3 sessions, page too).
-  C = sign-in through an outside service (large). Recommended: A; if
-  answered before Next #2, it goes live in that same publish.
-  `docs/decisions/public-passwords.md`
-- Private messages (Next #7): built, not live. Until live: never tell
-  a player a new password through the game's chat. After the next
-  staging publish, your look: two accounts chat privately, a third
-  sees nothing.
-- Until the "Log out" fix is live (Next #2): do not press "Log out"
-  on live or staging (the next login gets a new empty restaurant).
-- **Drinks (B chosen): is the "done when" line right?** It is in
-  `docs/decisions/drinks-without-barman.md`, "Chosen: B". Reply "ok"
-  or what to change. And: should guests also order side dishes, so
-  fries sell (yes/no)?
-- **Try the Christmas event on staging again** (about 10 minutes, PC):
+- **Checks on live after the 12 Dec publish** (about 10 minutes, PC,
+  https://cozy-bistro.com, press Ctrl+F5 first). "Log out" is safe
+  again.
+  1. Log in as `dunnin`. Expect: your restaurant and staff as you left
+     them.
+  2. Press "Log out", then log in again. Expect: the SAME restaurant
+     (before the fix: a new empty one).
+  3. Open a private window (Ctrl+Shift+N), sign up a test account.
+     Expect: you pick a plot, the tutorial starts, a chef is there, the
+     door is CLOSED until the tutorial's "first guest" step.
+  4. In that private window: log the test account out and sign up a
+     second test account. Expect: its own new restaurant and tutorial,
+     not the first test account's game.
+  5. In a test restaurant with no waiter: a red banner says why nothing
+     happens; after its "Open Pantry" button the Pantry's tabs are not
+     covered.
+  6. Chat: from `dunnin` (normal window) send a private message to the
+     test account (private window). Expect: both see it.
+  Report: "όλα οκ", or the step number that looked wrong (a screenshot
+  helps).
+- **On 15 Dec:** open cozy-bistro.com logged in. Expect a Christmas
+  card "0 / 200" and the winter street. Reply "φαίνεται" or "όχι".
+- **Try the Christmas event on staging** (about 10 minutes, PC, best
+  before 15 Dec):
   1. Open https://cozy-bistro.com/staging/cozy-bistro-3d/?env=staging
      and RELOAD it (Ctrl+F5), logged in as `dunnin`. Wait a minute:
-     staff should start cooking (the page fills the recipe list).
+     staff should start cooking.
   2. Dev tools → "⏹ Event test off", then "🎄 Event on 3 h". Does it
-     freeze again? Expect: a Christmas card "0 / 200" and the new
-     winter street: drifted snow, light snow falling, snow on roofs,
-     trees, lamps and fence, lights along your roofline and on the
-     lamp posts, a decorated tree and a snowman in the garden, two
-     wreaths by the sign. Look at it by day AND at night (a game day
-     is 12 minutes). Good enough, or what is still poor?
+     freeze again? Expect: a Christmas card "0 / 200" and the winter
+     street: drifted snow, light snow falling, snow on roofs, trees,
+     lamps and fence, lights along your roofline and on the lamp posts,
+     a decorated tree and a snowman in the garden, two wreaths by the
+     sign. Look at it by day AND at night (a game day is 12 minutes).
+     Good enough, or what is still poor?
   3. Let the restaurant serve a few guests. Expect: the number on the
-     card goes up by one when a guest LEAVES after paying (a guest
-     eats 2 dishes, so two plates = one point, about a minute later).
-     Seen working 29 Nov 15:45–15:49 UTC: 10 paid visits, card at 10.
+     card goes up by one when a guest LEAVES after paying.
   4. Dev tools → "🔢 My guests → 195", serve 5 more. Expect: a banner,
      and Winter Lodge free to pick in Decor.
   5. Switch the event off in Dev tools and reload. Expect: normal
      street, Winter Lodge still yours.
-  Report: "όλα οκ", or the step number that looked wrong (a screenshot
-  helps). After that comes the question "live now?".
+  Report: "όλα οκ", or the step number that looked wrong.
+- **Passwords: A, B or C?** Anyone can read the accounts' scrambled
+  passwords; weak ones can be guessed at home, the admin's too. The
+  GitHub repository is public and since the 12 Dec push it holds these
+  notes in plain words (the code there showed the same before).
+  A = move them to a server-only list (small, players notice nothing;
+  afterwards you change the `dunnin` password once). B = A plus slow
+  scrambling and a pause after wrong tries (2–3 sessions, page too).
+  C = sign-in through an outside service (large). Recommended: A.
+  `docs/decisions/public-passwords.md`
+- **Drinks (B chosen): is the "done when" line right?** It is in
+  `docs/decisions/drinks-without-barman.md`, "Chosen: B". Reply "ok"
+  or what to change. And: should guests also order side dishes, so
+  fries sell (yes/no)?
 - Did the mail "🟠 Cozy Bistro: η βάση έπεσε και επανήλθε" arrive on
   30 Nov, about 12:05 Athens? (yes/no; the box logged it as sent.)
 - Want a short second Discord call tied to the Christmas event? Say so
@@ -160,36 +153,30 @@ EMPTY; only Andreas can delete it (Explorer).
 
 **Known problems:**
 - Every page, and anyone outside the game, can read the account list
-  with the scrambled passwords (weak scrambling), private chat
-  messages, "forgot password" notes and feedback, on LIVE and staging.
-  Next #6 (his choice) and #7 (built, not published).
-- Fixed on local `main`, still so on LIVE until Next #2: "Log out",
-  then a login gives a new empty restaurant (`b659ba1`, staging too);
-  a second account in one browser gets the first one's game
-  (`c63501a`); after a login from another browser or PC staff go
-  missing and a young account's saved game is overwritten by an empty
-  one (`de82ccf`, `8a233fa`; not healed: a game the old page already
-  emptied and that was played on, none reported); a first visit
-  freezes 24–37 s (steps A and B, now 0.5–0.7 s on this PC; not
-  checked on a phone or another PC).
+  with the scrambled passwords (weak scrambling), on LIVE and staging
+  (Next #7, his choice). Private messages, notes and feedback are
+  server-only since 12 Dec.
+- Not checked on live since the publish: everything behind a login
+  (Next #1). Checked there without a login: the page loads, connects
+  and shows the login form.
+- Not healed by the publish: an account that pressed "Log out" before
+  it (it has a new empty restaurant), and a saved game the old page had
+  already emptied and that was played on. None reported. Whether
+  restaurant 4097 has its chef back is not checked.
+- First visit on live, this PC, 12 Dec: login form after 4.4 s, longest
+  pause 2.0 s (was 24–37 s); reload 1.5 s. Not checked on a phone or
+  another PC.
 - No drink is sold before tier 3, and a menu with a drink but no main
   course makes every guest wait 2 minutes and leave unpaid (found
-  2 Dec, local run; Next #4). Side dishes never sell either.
-- A new restaurant cooks nothing until Auto-shop is switched on: fixed
-  on local `main` (`2aabbed`, `0c0d7f9`), still so on LIVE until the
-  page push in Next #2. Until then a player who reloads after the
-  "first guest" step also loses the chef for good (restaurant 4097).
+  2 Dec, local run; Next #5). Side dishes never sell either.
 - Plates vanish after use (found 29 Nov, NOT fixed, every guest; fix
-  chosen, Next #3): a used plate never comes back dirty. Staging ran
+  chosen, Next #2): a used plate never comes back dirty. Staging ran
   down to 0 plates; guests still eat and pay. LIVE on 2 Dec:
   `dishware_pool` has no rows at all
   (`docs/decisions/vanishing-plates.md`).
-- On staging and live the red banner covers the Pantry's tabs after
-  its own "Open Pantry" button (Andreas, 2 Dec). Fixed in `c43df82`,
-  local `main` only, live with Next #2.
 - Event switch froze Andreas's screen 10–20 s on staging (29 Nov).
   Not reproduced locally (6 ms; 70 ms with the winter look). Open
-  until he tries it again.
+  until he tries it again (Next #4).
 - On PC the round tap badges (👋, 🥄, ♻, ⚡/🎂) draw over the top bar
   when a guest is under it (seen 23 Nov). Not fixed.
 - Not tested: the nightly job's failure mail, and growth with real
@@ -197,6 +184,7 @@ EMPTY; only Andreas can delete it (Explorer).
   sends no mail). Idea: a "newest backup is older than 36 h" alert.
 
 ## History
+- 2026-12-12: LIVE PUBLISH (Andreas: "B, go live now", without his second staging try; was Next #1 and #2, and Next #7's publish). Before: `npm run test:server` 108 pass from a clean build (a stale test cache first showed 3 false failures), `npm run test:page` 153, tsc, `spacetime build`. Backup by hand on the box, `cozybistro-20261212-145722` (28 MB, 4 s down). Server to `dunnin-staging` first, then `dunnin`, 14:57 UTC: `auth_record` got `logged_out_identity`; new `holiday_progress`, `holiday_test`, `private_message`, `reset_note`, `feedback_note` and three views; live still has 3 accounts and 3 restaurants. `bootstrap_private_lists` run once on both: 0 moved, 0 deleted (the old lists were empty). Page: `61e82d9` merged into `main` (`43dfd16`), bindings regenerated (`82ff67c`), `git push origin main main:staging`; deploy run 48988711684 passed (the staging run was cancelled by it, as usual). Live serves `index-CnIB_CfX.js` (same name as the PowerShell build), staging `index-3jsPP0wI.js`; both contain `holiday_progress`, `my_private_messages`, `logged_out_identity`. In a browser on live, not logged in: connected, login form, no read error. `visitor.mjs` on live: login form at 4.4 s cold, 1.5 s warm. No error in the live server log after the publish. Not checked: anything behind a login; the event switching on (15 Dec). The push put 82 commits on the PUBLIC GitHub repository, among them the notes on the password weakness.
 - 2026-12-09: "Forgot password" notes only for a name that has an account (Andreas: yes). Rule `NoteRefusal::NoSuchAccount` in `message_rules.rs`, 3 tests that fail without it; tried on a throwaway local server and on the real form ("No account with that name…"); the form no longer says "best guess". A player who forgot their NAME now reaches the admin by Discord or the feedback form. Not published, not pushed.
 - 2026-12-09: Private messages (B, Next #7) built and tried on this PC (`2a35567` and the commit after): server-only lists `private_message`, `reset_note`, `feedback_note` with views; rules in `message_rules.rs` (27 tests) and `game/chatRules.ts` (15 tests), every rule shown to fail a test when taken out; trial on a throwaway local server (old module → new module → one-time step; five live connections; three browser windows and the admin panel on the real page); `/security-review`: no finding. Nothing published or pushed; bindings in the repo unchanged. Left: staging look, live.
 - 2026-12-09: Andreas approved B's "done when" line for private messages, the limits on notes, and "chat only for logged-in players: yes" (Next #7, now `[auto]`). Nothing built yet.
