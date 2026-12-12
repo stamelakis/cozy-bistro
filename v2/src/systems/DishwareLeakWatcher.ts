@@ -78,10 +78,12 @@ export class DishwareLeakWatcher {
    * absolute performance.now() noise. */
   private readonly startMs = performance.now();
   private enabled = true;
-  /** Auto-restore kill-switch (default on). If a future bug ever makes
-   * the gated restore misbehave, one call to enableAutoRestore(false)
-   * reverts to log-only / manual-button behaviour without a rebuild. */
-  private autoRestore = true;
+  /** Auto-restore kill-switch. Off when the server keeps the plate pool:
+   * the page then sees only part of it (not the dishwasher's load, not
+   * the moment between a guest leaving and the server settling), so what
+   * looks like a loss is not one, and "restoring" it adds plates.
+   * enableAutoRestore(false) turns it off at run time too. */
+  private autoRestore: boolean;
   /** Consecutive one-second checks the deficit has stayed positive, plus
    * the min / max seen in that window — the stability gate. Reset the
    * moment the deficit clears or wobbles beyond tolerance. */
@@ -89,12 +91,17 @@ export class DishwareLeakWatcher {
   private windowMin = 0;
   private windowMax = 0;
 
-  constructor(dishware: DishwareSystem, inFlightSource: InFlightSource) {
+  constructor(
+    dishware: DishwareSystem,
+    inFlightSource: InFlightSource,
+    options: { autoRestore: boolean },
+  ) {
     this.dishware = dishware;
     this.inFlightSource = inFlightSource;
+    this.autoRestore = options.autoRestore;
   }
 
-  /** Toggle the gated auto-restore (default on). Off = log-only, the
+  /** Toggle the gated auto-restore. Off = log-only, the
    * player restores via the manual button as before. */
   enableAutoRestore(on: boolean): void {
     this.autoRestore = on;

@@ -8204,13 +8204,10 @@ fn tick_guest_state(ctx: &ReducerContext, guest_id: u64, dt_ms: i64, restaurant_
     // server now. auto_place_next_course bails on idempotency when
     // a non-terminal ticket already exists.
     // Phase 9.26 — order_index advance moved ABOVE auto_place so the
-    // next-course ticket is placed for the RIGHT course. Advancing on
-    // eating → waitingForFood (the new direct next-course path).
-    let new_order_index = if g.state == "eating" && final_state == "waitingForFood" {
-        g.order_index.saturating_add(1)
-    } else {
-        g.order_index
-    };
+    // next-course ticket is placed for the RIGHT course. It counts eaten
+    // courses, the last one included (guest_tick_rules.rs).
+    let new_order_index =
+        guest_tick_rules::course_index_after_tick(g.order_index, &g.state, &final_state);
 
     if final_state == "waitingForFood" {
         // Place the ticket for the course at new_order_index. For the
@@ -8231,8 +8228,7 @@ fn tick_guest_state(ctx: &ReducerContext, guest_id: u64, dt_ms: i64, restaurant_
     // Phase 9.26 — next-course transition is now eating→waitingForFood
     // (was eating→seated); credit the just-eaten course on either it
     // or the final eating→leaving.
-    let course_just_finished =
-        g.state == "eating" && (final_state == "waitingForFood" || final_state == "leaving");
+    let course_just_finished = guest_tick_rules::course_just_finished(&g.state, &final_state);
     let (added_paid, added_sat) = if course_just_finished {
         let idx = g.order_index as usize;
         let price = parse_csv_index_i64(g.order_prices_csv.as_deref(), idx).unwrap_or(0);
@@ -8347,19 +8343,21 @@ fn tick_guest_state(ctx: &ReducerContext, guest_id: u64, dt_ms: i64, restaurant_
     // since then; writing `..g` back put the old empty order over it, so the
     // guest ate one dish, paid nothing and was skipped by the visit roll-up.
     // Ask the rule which order columns to write (guest_tick_rules.rs: never
-    // replace a saved order with an empty one). Only a guest whose copy has
-    // no order needs the extra row read.
-    let row_order_now = if guest_tick_rules::has_order(&g.order_recipes) {
-        None
-    } else {
-        ctx.db.active_guest().id().find(g.id).map(|r| guest_tick_rules::OrderCsvs {
-            recipes: r.order_recipes,
-            appliances: r.order_appliances,
-            cook_seconds: r.order_cook_seconds_csv,
-            prices: r.order_prices_csv,
-            satisfactions: r.order_satisfactions_csv,
-        })
-    };
+    // replace a saved order with an empty one).
+    // Vanishing plates — the same goes for the plate note that
+    // reserve_course_dish saved on the row during this tick.
+    let row_now = ctx.db.active_guest().id().find(g.id);
+    let dish_note = guest_tick_rules::dish_note_to_write_back(
+        g.reserved_dish_tiers.clone(),
+        row_now.as_ref().map(|r| r.reserved_dish_tiers.clone()),
+    );
+    let row_order_now = row_now.map(|r| guest_tick_rules::OrderCsvs {
+        recipes: r.order_recipes,
+        appliances: r.order_appliances,
+        cook_seconds: r.order_cook_seconds_csv,
+        prices: r.order_prices_csv,
+        satisfactions: r.order_satisfactions_csv,
+    });
     let order = guest_tick_rules::order_to_write_back(
         guest_tick_rules::OrderCsvs {
             recipes: g.order_recipes.clone(),
@@ -8380,6 +8378,7 @@ fn tick_guest_state(ctx: &ReducerContext, guest_id: u64, dt_ms: i64, restaurant_
         order_cook_seconds_csv: order.cook_seconds,
         order_prices_csv: order.prices,
         order_satisfactions_csv: order.satisfactions,
+        reserved_dish_tiers: dish_note,
         x: new_x,
         z: new_z,
         floor: stepped_floor,

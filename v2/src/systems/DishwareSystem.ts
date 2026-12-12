@@ -254,6 +254,22 @@ export class DishwareSystem {
     this.log(`restoreFromCloud → ${pools.length} pool entries, ${batches.length} batches`);
   }
 
+  /** The server holds none of these kinds of dishes (dishStockRules.ts):
+   * give it what the player owns of them, all of it in the pool. */
+  sendStockToServer(kinds: readonly DishKind[]): void {
+    if (!isServerSim("dishware") || !this.cloud || kinds.length === 0) return;
+    // Local first, without the per-change bumps; then one absolute write.
+    this.suppressMirrorForReload = true;
+    try {
+      this.reconcileToLifetime([], kinds);
+    } finally {
+      this.suppressMirrorForReload = false;
+    }
+    for (const kind of kinds) {
+      for (const [tier] of this.poolFor(kind)) this.mirrorPool(kind, tier);
+    }
+  }
+
   /** Subscribe to live dishware row changes. Wired by Engine after
    * restoreFromCloud completes. Subsequent cloud-side updates (another
    * device's wash, a tick that flushed the batch) apply immediately so
@@ -823,9 +839,10 @@ export class DishwareSystem {
    * Returns { restored, trimmed } for logging. */
   reconcileToLifetime(
     inFlight: ReadonlyArray<{ kind: string; tier: number; count: number }>,
+    kinds: readonly DishKind[] = ["plate", "glass"],
   ): { restored: number; trimmed: number } {
     let restored = 0, trimmed = 0;
-    for (const kind of ["plate", "glass"] as const) {
+    for (const kind of kinds) {
       const inFlightByTier = new Map<number, number>();
       for (const e of inFlight) {
         if (e.kind !== kind || e.tier < 1 || e.tier > 5) continue;

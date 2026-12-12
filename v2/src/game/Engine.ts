@@ -4,6 +4,7 @@ import { WorldScene } from "../scene/WorldScene";
 import { ProgramGate } from "../scene/ProgramGate";
 import { LoadingCover } from "../ui/LoadingCover";
 import { Game } from "./Game";
+import { kindsTheServerLacks } from "./dishStockRules";
 import { isServerSim } from "./featureFlags";
 import { GuestSpawner } from "./GuestSpawner";
 import { DishwareLeakWatcher } from "../systems/DishwareLeakWatcher";
@@ -1802,6 +1803,8 @@ export class Engine {
           // so the gated auto-reconcile restores each leaked tier correctly.
           getInFlightList: () => this.game.getInFlightDishesForSave(),
         },
+        // Server-kept pool: the page must not change plate counts itself.
+        { autoRestore: !isServerSim("dishware") },
       );
       this.game.dishware.setLogger((msg) => this.dishwareLeakWatcher?.record(msg));
       this.spawner.setDishwareLogger((msg) => this.dishwareLeakWatcher?.record(msg));
@@ -5169,6 +5172,33 @@ export class Engine {
   private catalogSeedDecided = false;
   private catalogSeedNextCheckMs = 0;
 
+  // Dishes the server has none of (a new restaurant's starting stock, or
+  // what was lost before the plate fix) are sent to it once, a little after
+  // the player is in: by then the account's saved game is on the page.
+  private dishStockDecided = false;
+  private dishStockCheckAtMs = 0;
+
+  private tickDishStock(): void {
+    if (this.dishStockDecided || !isServerSim("dishware")) return;
+    const inGame = !this.game.isAuthGated()
+      && this.cloud?.isReady() === true && this.cloud.getMyRestaurantId() != null;
+    if (!inGame) { this.dishStockCheckAtMs = 0; return; }
+    const now = Date.now();
+    if (this.dishStockCheckAtMs === 0) this.dishStockCheckAtMs = now + 10_000;
+    if (now < this.dishStockCheckAtMs) return;
+    this.dishStockCheckAtMs = now + 2000;
+    const lacks = kindsTheServerLacks({
+      poolKinds: this.cloud.listDishwarePools().map((p) => p.kind),
+      washLoads: this.cloud.listDishwasherBatches(),
+      guestNotes: this.cloud.listActiveGuests().map((g) => g.reservedDishTiers),
+    });
+    if (lacks === null) return; // a guest holds a dish: ask again
+    this.dishStockDecided = true;
+    if (lacks.length === 0) return;
+    console.log(`[Engine] the server has no ${lacks.join(" or ")} of this restaurant: sending them`);
+    this.game.dishware.sendStockToServer(lacks);
+  }
+
   private tickCatalogSeed(): void {
     if (this.catalogSeedDecided) return;
     const now = Date.now();
@@ -5699,6 +5729,7 @@ export class Engine {
       if (this.holidayWidget) this.scene.setWinterLook(this.holidayWidget.update().on);
       // Fill the server's catalogs when an admin is logged in and they are missing.
       this.tickCatalogSeed();
+      this.tickDishStock();
       // Rating sign mounted on the door lintel — keeps the visible star
       // count in sync with the actual restaurant rating.
       this.scene.updateRatingSign(this.game.reputation.getAverageRating());
