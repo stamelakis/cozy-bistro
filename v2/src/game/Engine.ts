@@ -3193,15 +3193,8 @@ export class Engine {
         // source and it's already restored; guests may hydrate.
         this.furnitureCloudReady = true;
       }
-      // Phase E read-side flip — when isServerSim("dishware") is on,
-      // adopt the cloud's pool + dishwasher_batch rows as the truth.
-      // Same ordering as furniture: restore (synchronous — no GLB
-      // loads, just Map writes) then subscribe so the cache replay
-      // hits the idempotency guard in applyPoolRow.
-      if (featureFlags.dishware) {
-        this.game.dishware.restoreFromCloud();
-        this.game.dishware.subscribeToCloudChanges();
-      }
+      // The server's plate and glass counts are adopted by tickDishware():
+      // the plate system is often not wired to the cloud yet at this point.
       // Phase I.1 (H.48d) — same pattern for pantry.  H.36 pantry
       // mirror gives the server live counts (incl. H.41 restock during
       // offline); save's ingredient list might be stale.  Cloud wins
@@ -5172,17 +5165,26 @@ export class Engine {
   private catalogSeedDecided = false;
   private catalogSeedNextCheckMs = 0;
 
-  // Dishes the server has none of (a new restaurant's starting stock, or
-  // what was lost before the plate fix) are sent to it once, a little after
-  // the player is in: by then the account's saved game is on the page.
+  // Plates and glasses against the server, in two steps, once the player is
+  // in AND the plate system is wired to the cloud (either can be first):
+  //  1. take the server's counts and follow its changes;
+  //  2. a little later (the account's saved game is on the page by then),
+  //     send the server the dishes it has none of: a new restaurant's
+  //     starting stock, or what was lost before the plate fix.
+  private dishwareFollowsServer = false;
   private dishStockDecided = false;
   private dishStockCheckAtMs = 0;
 
-  private tickDishStock(): void {
+  private tickDishware(): void {
     if (this.dishStockDecided || !isServerSim("dishware")) return;
-    const inGame = !this.game.isAuthGated()
+    const inGame = !this.game.isAuthGated() && this.game.dishware.cloud != null
       && this.cloud?.isReady() === true && this.cloud.getMyRestaurantId() != null;
     if (!inGame) { this.dishStockCheckAtMs = 0; return; }
+    if (!this.dishwareFollowsServer) {
+      this.dishwareFollowsServer = true;
+      this.game.dishware.restoreFromCloud();
+      this.game.dishware.subscribeToCloudChanges();
+    }
     const now = Date.now();
     if (this.dishStockCheckAtMs === 0) this.dishStockCheckAtMs = now + 10_000;
     if (now < this.dishStockCheckAtMs) return;
@@ -5729,7 +5731,7 @@ export class Engine {
       if (this.holidayWidget) this.scene.setWinterLook(this.holidayWidget.update().on);
       // Fill the server's catalogs when an admin is logged in and they are missing.
       this.tickCatalogSeed();
-      this.tickDishStock();
+      this.tickDishware();
       // Rating sign mounted on the door lintel — keeps the visible star
       // count in sync with the actual restaurant rating.
       this.scene.updateRatingSign(this.game.reputation.getAverageRating());

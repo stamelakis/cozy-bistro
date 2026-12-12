@@ -1289,8 +1289,10 @@ export class DishwareSystem {
     // Phase E — push the post-hydrate pool snapshot to the cloud so
     // subscribers see the loaded restaurant's dish inventory without waiting
     // for the first per-action mutation. FIRST-EVER backfill only — when the
-    // cloud already has rows they are the truth (see above).
-    if (!cloudHasPools) this.mirrorAllPools();
+    // cloud already has rows they are the truth (see above), so a saved
+    // game loaded late must not stay on screen over them.
+    if (cloudHasPools) this.restoreFromCloud();
+    else this.mirrorAllPools();
   }
 
   // === Rating bonus ===
