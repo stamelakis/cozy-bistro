@@ -42,6 +42,8 @@ import AdminBanPlayerReducer from "./admin_ban_player_reducer";
 import AdminBumpResetGenerationReducer from "./admin_bump_reset_generation_reducer";
 import AdminDeleteRestaurantReducer from "./admin_delete_restaurant_reducer";
 import AdminForceGuestWishReducer from "./admin_force_guest_wish_reducer";
+import AdminHolidaySetGuestsReducer from "./admin_holiday_set_guests_reducer";
+import AdminHolidayTestReducer from "./admin_holiday_test_reducer";
 import AdminReleaseBuildingReducer from "./admin_release_building_reducer";
 import AdminResetCrateReducer from "./admin_reset_crate_reducer";
 import AdminResetPasswordReducer from "./admin_reset_password_reducer";
@@ -207,6 +209,8 @@ import FurnitureMetaRow from "./furniture_meta_table";
 import GameResetRow from "./game_reset_table";
 import GuestbookEntryRow from "./guestbook_entry_table";
 import HiredStaffMemberRow from "./hired_staff_member_table";
+import HolidayProgressRow from "./holiday_progress_table";
+import HolidayTestRow from "./holiday_test_table";
 import IngredientCostRow from "./ingredient_cost_table";
 import LayoutPresetRow from "./layout_preset_table";
 import LeaderboardEntryRow from "./leaderboard_entry_table";
@@ -608,6 +612,31 @@ const tablesSchema = __schema({
       { name: 'hired_staff_member_member_id_key', constraint: 'unique', columns: ['memberId'] },
     ],
   }, HiredStaffMemberRow),
+  holiday_progress: __table({
+    name: 'holiday_progress',
+    indexes: [
+      { accessor: 'id', name: 'holiday_progress_id_idx_btree', algorithm: 'btree', columns: [
+        'id',
+      ] },
+      { accessor: 'username', name: 'holiday_progress_username_idx_btree', algorithm: 'btree', columns: [
+        'username',
+      ] },
+    ],
+    constraints: [
+      { name: 'holiday_progress_id_key', constraint: 'unique', columns: ['id'] },
+    ],
+  }, HolidayProgressRow),
+  holiday_test: __table({
+    name: 'holiday_test',
+    indexes: [
+      { accessor: 'id', name: 'holiday_test_id_idx_btree', algorithm: 'btree', columns: [
+        'id',
+      ] },
+    ],
+    constraints: [
+      { name: 'holiday_test_id_key', constraint: 'unique', columns: ['id'] },
+    ],
+  }, HolidayTestRow),
   ingredient_cost: __table({
     name: 'ingredient_cost',
     indexes: [
@@ -1044,6 +1073,8 @@ const reducersSchema = __reducers(
   __reducerSchema("admin_bump_reset_generation", AdminBumpResetGenerationReducer),
   __reducerSchema("admin_delete_restaurant", AdminDeleteRestaurantReducer),
   __reducerSchema("admin_force_guest_wish", AdminForceGuestWishReducer),
+  __reducerSchema("admin_holiday_set_guests", AdminHolidaySetGuestsReducer),
+  __reducerSchema("admin_holiday_test", AdminHolidayTestReducer),
   __reducerSchema("admin_release_building", AdminReleaseBuildingReducer),
   __reducerSchema("admin_reset_crate", AdminResetCrateReducer),
   __reducerSchema("admin_reset_password", AdminResetPasswordReducer),
