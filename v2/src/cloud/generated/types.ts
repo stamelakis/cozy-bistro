@@ -129,6 +129,7 @@ export const AuthRecord = __t.object("AuthRecord", {
   isAdmin: __t.bool(),
   createdAt: __t.timestamp(),
   seasonGenDone: __t.i64(),
+  loggedOutIdentity: __t.identity(),
 });
 export type AuthRecord = __Infer<typeof AuthRecord>;
 
@@ -257,6 +258,18 @@ export const Feedback = __t.object("Feedback", {
   resolved: __t.bool(),
 });
 export type Feedback = __Infer<typeof Feedback>;
+
+export const FeedbackNote = __t.object("FeedbackNote", {
+  id: __t.u64(),
+  identity: __t.identity(),
+  username: __t.string(),
+  category: __t.string(),
+  message: __t.string(),
+  createdAt: __t.timestamp(),
+  status: __t.string(),
+  resolvedAt: __t.option(__t.timestamp()),
+});
+export type FeedbackNote = __Infer<typeof FeedbackNote>;
 
 export const FriendRequest = __t.object("FriendRequest", {
   id: __t.u64(),
@@ -484,6 +497,15 @@ export const PreparedServing = __t.object("PreparedServing", {
 });
 export type PreparedServing = __Infer<typeof PreparedServing>;
 
+export const PrivateMessage = __t.object("PrivateMessage", {
+  id: __t.u64(),
+  sender: __t.identity(),
+  recipient: __t.identity(),
+  text: __t.string(),
+  sentAt: __t.timestamp(),
+});
+export type PrivateMessage = __Infer<typeof PrivateMessage>;
+
 export const RecipeIngredients = __t.object("RecipeIngredients", {
   recipeId: __t.string(),
   ingredients: __t.string(),
@@ -527,6 +549,17 @@ export const RegularCustomer = __t.object("RegularCustomer", {
   createdAt: __t.timestamp(),
 });
 export type RegularCustomer = __Infer<typeof RegularCustomer>;
+
+export const ResetNote = __t.object("ResetNote", {
+  id: __t.u64(),
+  username: __t.string(),
+  message: __t.string(),
+  status: __t.string(),
+  createdAt: __t.timestamp(),
+  resolvedAt: __t.option(__t.timestamp()),
+  requester: __t.identity(),
+});
+export type ResetNote = __Infer<typeof ResetNote>;
 
 export const Restaurant = __t.object("Restaurant", {
   id: __t.u64(),

@@ -41,6 +41,7 @@ import AdminAnnounceCriticReducer from "./admin_announce_critic_reducer";
 import AdminBanPlayerReducer from "./admin_ban_player_reducer";
 import AdminBumpResetGenerationReducer from "./admin_bump_reset_generation_reducer";
 import AdminDeleteRestaurantReducer from "./admin_delete_restaurant_reducer";
+import AdminDismissResetNoteReducer from "./admin_dismiss_reset_note_reducer";
 import AdminForceGuestWishReducer from "./admin_force_guest_wish_reducer";
 import AdminHolidaySetGuestsReducer from "./admin_holiday_set_guests_reducer";
 import AdminHolidayTestReducer from "./admin_holiday_test_reducer";
@@ -56,6 +57,7 @@ import AnswerGuestWishReducer from "./answer_guest_wish_reducer";
 import BootstrapChatScheduleReducer from "./bootstrap_chat_schedule_reducer";
 import BootstrapCityReducer from "./bootstrap_city_reducer";
 import BootstrapPedestrianScheduleReducer from "./bootstrap_pedestrian_schedule_reducer";
+import BootstrapPrivateListsReducer from "./bootstrap_private_lists_reducer";
 import BootstrapSeasonStampsReducer from "./bootstrap_season_stamps_reducer";
 import BootstrapSimSchedulesReducer from "./bootstrap_sim_schedules_reducer";
 import BootstrapWeatherReducer from "./bootstrap_weather_reducer";
@@ -188,6 +190,8 @@ import AchievementUnlockRow from "./achievement_unlock_table";
 import ActiveGuestRow from "./active_guest_table";
 import ActiveMenuRow from "./active_menu_table";
 import ActiveTicketRow from "./active_ticket_table";
+import AdminFeedbackRow from "./admin_feedback_table";
+import AdminResetNotesRow from "./admin_reset_notes_table";
 import AuthRecordRow from "./auth_record_table";
 import BanRecordRow from "./ban_record_table";
 import BuildingRow from "./building_table";
@@ -216,6 +220,7 @@ import LayoutPresetRow from "./layout_preset_table";
 import LeaderboardEntryRow from "./leaderboard_entry_table";
 import MoneyCutoverRow from "./money_cutover_table";
 import MoneyEventRow from "./money_event_table";
+import MyPrivateMessagesRow from "./my_private_messages_table";
 import NeighborhoodSlotRow from "./neighborhood_slot_table";
 import PantryStockRow from "./pantry_stock_table";
 import PantryTargetRow from "./pantry_target_table";
@@ -1061,6 +1066,27 @@ const tablesSchema = __schema({
       { name: 'world_event_id_key', constraint: 'unique', columns: ['id'] },
     ],
   }, WorldEventRow),
+  admin_feedback: __table({
+    name: 'admin_feedback',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, AdminFeedbackRow),
+  admin_reset_notes: __table({
+    name: 'admin_reset_notes',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, AdminResetNotesRow),
+  my_private_messages: __table({
+    name: 'my_private_messages',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, MyPrivateMessagesRow),
 });
 
 /** The schema information for all reducers in this module. This is defined the same way as the reducers would have been defined in the server, except the body of the reducer is omitted in code generation. */
@@ -1072,6 +1098,7 @@ const reducersSchema = __reducers(
   __reducerSchema("admin_ban_player", AdminBanPlayerReducer),
   __reducerSchema("admin_bump_reset_generation", AdminBumpResetGenerationReducer),
   __reducerSchema("admin_delete_restaurant", AdminDeleteRestaurantReducer),
+  __reducerSchema("admin_dismiss_reset_note", AdminDismissResetNoteReducer),
   __reducerSchema("admin_force_guest_wish", AdminForceGuestWishReducer),
   __reducerSchema("admin_holiday_set_guests", AdminHolidaySetGuestsReducer),
   __reducerSchema("admin_holiday_test", AdminHolidayTestReducer),
@@ -1087,6 +1114,7 @@ const reducersSchema = __reducers(
   __reducerSchema("bootstrap_chat_schedule", BootstrapChatScheduleReducer),
   __reducerSchema("bootstrap_city", BootstrapCityReducer),
   __reducerSchema("bootstrap_pedestrian_schedule", BootstrapPedestrianScheduleReducer),
+  __reducerSchema("bootstrap_private_lists", BootstrapPrivateListsReducer),
   __reducerSchema("bootstrap_season_stamps", BootstrapSeasonStampsReducer),
   __reducerSchema("bootstrap_sim_schedules", BootstrapSimSchedulesReducer),
   __reducerSchema("bootstrap_weather", BootstrapWeatherReducer),

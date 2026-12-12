@@ -18,4 +18,5 @@ export default __t.row({
   isAdmin: __t.bool().name("is_admin"),
   createdAt: __t.timestamp().name("created_at"),
   seasonGenDone: __t.i64().name("season_gen_done"),
+  loggedOutIdentity: __t.identity().name("logged_out_identity"),
 });
