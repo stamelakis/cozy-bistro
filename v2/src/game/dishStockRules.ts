@@ -14,17 +14,30 @@ export function kindsTheServerLacks(server: {
   poolKinds: readonly string[];
   /** Every dishwasher load of this restaurant. */
   washLoads: ReadonlyArray<{ plates: number; glasses: number }>;
-  /** `reserved_dish_tiers` of every guest ("" or "0,2": 0 = no dish). */
-  guestNotes: readonly string[];
+  /** Every guest of this restaurant. */
+  guests: ReadonlyArray<{
+    /** One tier per course, "" or "0,2": 0 = no dish for that course. */
+    reservedDishTiers: string;
+    /** Where each course is made, in the same order: "bar" = a glass. */
+    orderAppliances: string;
+    dishesSettled: boolean;
+  }>;
 }): StockKind[] | null {
-  // A guest is holding a dish: it is away from the pool but not lost, and
-  // the note does not say which kind. No answer yet; ask again later.
-  const guestHoldsOne = server.guestNotes.some(
-    (note) => note.split(",").some((tier) => Number(tier) > 0),
-  );
-  if (guestHoldsOne) return null;
   const lacks = (kind: StockKind): boolean =>
     !server.poolKinds.includes(kind)
     && !server.washLoads.some((load) => (kind === "plate" ? load.plates : load.glasses) > 0);
-  return (["plate", "glass"] as const).filter(lacks);
+  const missing = (["plate", "glass"] as const).filter(lacks);
+  // A dish in a guest's hands is away from the pool but not lost. Only the
+  // missing kind matters: some guest of a busy restaurant always holds one.
+  const held = new Set<StockKind>();
+  for (const guest of server.guests) {
+    if (guest.dishesSettled) continue;
+    const appliances = guest.orderAppliances.split(",");
+    guest.reservedDishTiers.split(",").forEach((tier, course) => {
+      if (Number(tier) > 0) held.add(appliances[course] === "bar" ? "glass" : "plate");
+    });
+  }
+  // No answer yet; ask again when those dishes are back.
+  if (missing.some((kind) => held.has(kind))) return null;
+  return missing;
 }

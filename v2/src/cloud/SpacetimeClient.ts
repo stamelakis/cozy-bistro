@@ -231,6 +231,8 @@ export interface HydratableGuestRow {
   seatAtBar: boolean;
   plateX: number; plateZ: number;
   orderRecipes: string;
+  /** Where each course is made, in order ("bar" = a drink). */
+  orderAppliances: string;
   orderIndex: number;
   ticketId: bigint | null;
   reservedDishTiers: string;
@@ -1120,6 +1122,7 @@ export class SpacetimeClient {
         seatAtBar: g.seatAtBar,
         plateX: g.plateX, plateZ: g.plateZ,
         orderRecipes: g.orderRecipes,
+        orderAppliances: g.orderAppliances ?? "",
         orderIndex: g.orderIndex,
         ticketId: g.ticketId ?? null,
         reservedDishTiers: g.reservedDishTiers,
@@ -1165,6 +1168,7 @@ export class SpacetimeClient {
           seatAtBar: g.seatAtBar,
           plateX: g.plateX, plateZ: g.plateZ,
           orderRecipes: g.orderRecipes,
+          orderAppliances: g.orderAppliances ?? "",
           orderIndex: g.orderIndex,
           ticketId: g.ticketId ?? null,
           reservedDishTiers: g.reservedDishTiers,

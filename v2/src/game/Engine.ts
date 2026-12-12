@@ -5192,9 +5192,9 @@ export class Engine {
     const lacks = kindsTheServerLacks({
       poolKinds: this.cloud.listDishwarePools().map((p) => p.kind),
       washLoads: this.cloud.listDishwasherBatches(),
-      guestNotes: this.cloud.listActiveGuests().map((g) => g.reservedDishTiers),
+      guests: this.cloud.listActiveGuests(),
     });
-    if (lacks === null) return; // a guest holds a dish: ask again
+    if (lacks === null) return; // a guest holds a dish of a missing kind: ask again
     this.dishStockDecided = true;
     if (lacks.length === 0) return;
     console.log(`[Engine] the server has no ${lacks.join(" or ")} of this restaurant: sending them`);
