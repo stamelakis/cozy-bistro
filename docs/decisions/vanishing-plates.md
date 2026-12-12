@@ -1,4 +1,4 @@
-# Plates vanish after use (found 29 Nov 2026, not fixed)
+# Plates vanish after use (found 29 Nov 2026; fixed on staging 12 Dec, not live)
 
 Found while fixing the leftover-guest bug (`christmas-event.md`,
 "Counter question"). Same cause, a different column, and it hits EVERY
@@ -55,3 +55,42 @@ same day ("Yes, as written"), so the item is tagged [auto].
   undone by publishing the old code.
 - **B. Leave it** for now. Nothing changes for players; nobody has
   reported it. Plates stay a one-way cost and washing stays dead.
+
+## Built 12 Dec 2026 (A)
+
+Commits `5590983`, `e41e65d`, `fe825d0`. On STAGING (server and page),
+not on live.
+
+Five faults, not one:
+1. The tick's write-back wiped the plate note (the one known before).
+2. The last course was not counted as eaten, so its plate came back
+   clean.
+3. The server never had a restaurant's dishes: a new restaurant's stock
+   was never sent up, and older ones ran down to none.
+4. The page never took the server's counts (it asked before the plate
+   system was connected to the cloud).
+5. The page's "leak" watchdog added plates back by itself. This was the
+   unexplained 11 → 16 → 0.
+
+Now: rules in `guest_tick_rules.rs`; the page follows the server, keeps
+the watchdog from restoring while the server owns the pool, and sends a
+kind of dish once if the server has none (`game/dishStockRules.ts`).
+
+Tested: `npm run test:server` 115 pass (the 4 plate tests fail with the
+old behaviour put back), `npm run test:page` 162, `tsc`. Local server:
+22 guest visits, plates came back dirty, piles showed, washing cleaned
+them, 20 plates in all 737 samples, page = server in each. The last
+commit (the send waits only for the missing kind) came after that run:
+unit tests and `tsc` only. Staging: published and deployed; the login
+page loads with no console error. Not checked there: anything behind a
+login.
+
+Known limits, not changed:
+- A guest sent away while eating (doors closed) gives the plate back
+  clean.
+- Drinks and glasses were not exercised (no barman at tier 1).
+- A restaurant with none on the server gets what its saved game says it
+  owns; a saved game that arrives more than 10 s after login would be
+  too late, and it would get the starting stock.
+
+For live: server `dunnin` first, then push `main`, back to back.

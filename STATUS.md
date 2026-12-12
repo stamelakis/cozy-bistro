@@ -18,7 +18,14 @@ results: `ops/backend/README.md`.
 non-admin page was open on live on 12 Dec at 13:50 UTC. Tester feedback
 so far: none (`docs/decisions/tester-feedback.md`).
 
-**In progress / unfinished:** nothing.
+**In progress / unfinished:** the plates fix is on STAGING only (server
+`dunnin-staging` and page, `fe825d0`; live unchanged), waiting for
+Andreas's look (Next #2).
+
+⚠️ **Do not push `main` (not even `main main:staging`) until the plates
+fix may go live:** local `main` holds its page part, and pushing `main`
+deploys it to live. Without the new server on `dunnin` it would make
+plates worse. Live order: publish `dunnin`, then push, back to back.
 
 Leftover: the old folder `…\OneDrive\Documents\Restaurant Game` is
 EMPTY; only Andreas can delete it (Explorer).
@@ -37,16 +44,11 @@ EMPTY; only Andreas can delete it (Explorer).
 **Next:**
 1. [you: 10 minutes on live, with logins] The checks of the 12 Dec
    publish that need a login: steps under "Waiting on Andreas".
-2. [auto] Fix "plates vanish after use" (Andreas chose A and approved
-   this line, 29 Nov; `docs/decisions/vanishing-plates.md`). The plate
-   note survives the guest tick's write-back, as a rule with a test,
-   after a look at why the page changes plate counts by itself. Done
-   when: `npm run test:server` has a test that fails without the fix;
-   on a local server with plates in stock, a guest's used plates come
-   back dirty when the guest leaves, a dirty pile shows, washing makes
-   them clean again and the total stays the same over 10 visits with
-   the page open; then on staging Andreas sees plates being washed.
-   Live needs his separate OK.
+2. [you: 10 minutes on staging, then say if it goes live] "Plates vanish
+   after use": built, tested on a local server and put on staging on
+   12 Dec (`docs/decisions/vanishing-plates.md`, "Built"). Left of the
+   approved "done when": you see plates being washed on staging. Live
+   needs your separate OK. Steps under "Waiting on Andreas".
 3. [you: a look on 15 Dec and on 7 Jan] The Christmas event switches on
    by itself on cozy-bistro.com on 15 Dec and off after 6 Jan (UTC).
    This closes the "Done when" line in
@@ -81,6 +83,17 @@ EMPTY; only Andreas can delete it (Explorer).
    build pass and the page still connects on a local run.
 
 **Waiting on Andreas:**
+- **Plates on staging** (about 10 minutes, PC). **Σειρά σου / Your turn**
+  1. Open https://cozy-bistro.com/staging/cozy-bistro-3d/?env=staging,
+     press Ctrl+F5 and log in as `dunnin`.
+  2. Wait half a minute. Expect: the "Dishware" card has plates again
+     (staging had run down to none).
+  3. Check you have a chef, a waiter and a sink, then open the doors.
+  4. Watch a few guests eat and leave. Expect: dirty plates on their
+     table, "Dirty dishes" above 0, then washed; the number of plates
+     you own stays the same.
+  5. Reply "πλένονται" (and whether it goes live), or what looked wrong
+     with a screenshot.
 - **Checks on live after the 12 Dec publish** (about 10 minutes, PC,
   https://cozy-bistro.com, press Ctrl+F5 first). "Log out" is safe
   again.
@@ -169,11 +182,8 @@ EMPTY; only Andreas can delete it (Explorer).
 - No drink is sold before tier 3, and a menu with a drink but no main
   course makes every guest wait 2 minutes and leave unpaid (found
   2 Dec, local run; Next #5). Side dishes never sell either.
-- Plates vanish after use (found 29 Nov, NOT fixed, every guest; fix
-  chosen, Next #2): a used plate never comes back dirty. Staging ran
-  down to 0 plates; guests still eat and pay. LIVE on 2 Dec:
-  `dishware_pool` has no rows at all
-  (`docs/decisions/vanishing-plates.md`).
+- Plates vanish after use on LIVE (fix on staging only, Next #2): a used
+  plate never comes back dirty; on 2 Dec `dishware_pool` had no rows.
 - Event switch froze Andreas's screen 10–20 s on staging (29 Nov).
   Not reproduced locally (6 ms; 70 ms with the winter look). Open
   until he tries it again (Next #4).
@@ -184,6 +194,7 @@ EMPTY; only Andreas can delete it (Explorer).
   sends no mail). Idea: a "newest backup is older than 36 h" alert.
 
 ## History
+- 2026-12-12: PLATES FIX built and put on STAGING (was Next #2; `5590983`, `e41e65d`, `fe825d0`). Five faults found and fixed; 22 guest visits on a local server with the total unchanged; `test:server` 115, `test:page` 162, `tsc`. Server published to `dunnin-staging` (empty migration plan), page by `git push origin main:staging` (deploy run 49017132098; staging `index-CQkZtLGt.js`, live still `index-CnIB_CfX.js`); the last commit, `fe825d0`, pushed to staging after it. Details: `docs/decisions/vanishing-plates.md`, "Built".
 - 2026-12-12: LIVE PUBLISH (Andreas: "B, go live now", without his second staging try; was Next #1 and #2, and Next #7's publish). Before: `npm run test:server` 108 pass from a clean build (a stale test cache first showed 3 false failures), `npm run test:page` 153, tsc, `spacetime build`. Backup by hand on the box, `cozybistro-20261212-145722` (28 MB, 4 s down). Server to `dunnin-staging` first, then `dunnin`, 14:57 UTC: `auth_record` got `logged_out_identity`; new `holiday_progress`, `holiday_test`, `private_message`, `reset_note`, `feedback_note` and three views; live still has 3 accounts and 3 restaurants. `bootstrap_private_lists` run once on both: 0 moved, 0 deleted (the old lists were empty). Page: `61e82d9` merged into `main` (`43dfd16`), bindings regenerated (`82ff67c`), `git push origin main main:staging`; deploy run 48988711684 passed (the staging run was cancelled by it, as usual). Live serves `index-CnIB_CfX.js` (same name as the PowerShell build), staging `index-3jsPP0wI.js`; both contain `holiday_progress`, `my_private_messages`, `logged_out_identity`. In a browser on live, not logged in: connected, login form, no read error. `visitor.mjs` on live: login form at 4.4 s cold, 1.5 s warm. No error in the live server log after the publish. Not checked: anything behind a login; the event switching on (15 Dec). The push put 82 commits on the PUBLIC GitHub repository, among them the notes on the password weakness.
 - 2026-12-09: "Forgot password" notes only for a name that has an account (Andreas: yes). Rule `NoteRefusal::NoSuchAccount` in `message_rules.rs`, 3 tests that fail without it; tried on a throwaway local server and on the real form ("No account with that name…"); the form no longer says "best guess". A player who forgot their NAME now reaches the admin by Discord or the feedback form. Not published, not pushed.
 - 2026-12-09: Private messages (B, Next #7) built and tried on this PC (`2a35567` and the commit after): server-only lists `private_message`, `reset_note`, `feedback_note` with views; rules in `message_rules.rs` (27 tests) and `game/chatRules.ts` (15 tests), every rule shown to fail a test when taken out; trial on a throwaway local server (old module → new module → one-time step; five live connections; three browser windows and the admin panel on the real page); `/security-review`: no finding. Nothing published or pushed; bindings in the repo unchanged. Left: staging look, live.

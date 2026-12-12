@@ -66,7 +66,11 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
 - **The guest tick's write-back must not undo what a helper saved (2026-11-29):** `tick_guest_state`
   writes the row back from its older copy (`..g`); `auto_place_next_course` writes the same row in between.
   The order columns go through `guest_tick_rules::order_to_write_back` (tested). Rejected: re-reading the
-  whole row (a wider change). Still open: `reserved_dish_tiers`, `docs/decisions/vanishing-plates.md`.
+  whole row (a wider change). The plate note does the same (`dish_note_to_write_back`).
+- **The server owns the plates; the page only follows (2026-12-12):** the page takes the server's counts, never
+  "restores" missing dishes itself, and sends a kind only when the server has none of it and no guest holds one
+  (`game/dishStockRules.ts`, tested). Rejected: the leak watchdog adding plates, sending the page's counts over the
+  server's. `docs/decisions/vanishing-plates.md`
 - **The 3D picture is held back until the graphics card is ready (2026-12-02):**
   `scene/ProgramGate.ts` hands programs over 2 at a time, skips `render` until the visible
   ones are built, draws the first picture in slices (rules: `game/graphicsWarmupRules.ts`).
