@@ -1,4 +1,4 @@
-# Plates vanish after use (found 29 Nov 2026; fixed on staging 12 Dec, not live)
+# Plates vanish after use (found 29 Nov 2026; fixed on staging 12 Dec, live 17 Dec)
 
 Found while fixing the leftover-guest bug (`christmas-event.md`,
 "Counter question"). Same cause, a different column, and it hits EVERY
@@ -94,3 +94,11 @@ Known limits, not changed:
   too late, and it would get the starting stock.
 
 For live: server `dunnin` first, then push `main`, back to back.
+
+## Live, 17 Dec 2026
+Andreas said "go live" after Claude played staging itself: about 20 guests and 7 page
+refreshes (one mid-meal, three in a row within seconds, two during a guest boost) on a
+throwaway account. The plate total stayed 20 (19 for a moment while a plate was carried or
+washed, never above 20); it ended at 20/20 clean, 0 dirty, also after one more refresh; no
+console errors. Server `dunnin` published first (empty migration plan), page pushed next.
+Not tried: glasses (barman is tier 2), more than 4 seats, a saved game arriving late.
