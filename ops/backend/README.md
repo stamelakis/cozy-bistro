@@ -111,6 +111,13 @@ spacetimedb.com account; `spacetime login show` gives identity `c2008855…`).
 Only that login can publish updates or run SQL. On a new PC: `spacetime login`
 with the same account, never `--anonymous` and never a server-issued login.
 
+**`Invalid token: InvalidSignature`** (seen 26 Dec 2026): spacetimedb.com no
+longer offers the key the saved login was signed with. Fix: `spacetime logout`,
+then `spacetime login`. Claude's command tools in the desktop app see their own
+copy of `%LOCALAPPDATA%\SpacetimeDB` (CLI 2.3.0, `cozybox`, its own login), so
+the login has to be run from those tools; signing in from the Terminal panel
+(CLI 2.6.0 there) does not reach it.
+
 ## Everyday tasks
 
 Open the tunnel first (leave the window open while you work; the keep-alive

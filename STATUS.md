@@ -20,9 +20,9 @@ non-admin page was open on live on 12 Dec at 13:50 UTC. Tester feedback
 so far: none (`docs/decisions/tester-feedback.md`).
 
 **In progress / unfinished:** washing at a sink takes 3 s (Andreas:
-yes, 26 Dec; a dishwasher stays 1 s). Committed on local `main`, tested
-on a local server, NOT on staging or live. Next: after his login,
-publish to `dunnin-staging`; live needs his separate OK.
+yes, 26 Dec; a dishwasher stays 1 s). Published to `dunnin-staging`
+26 Dec, NOT to live; commits are on local `main`, not pushed. Waiting
+for his OK for live.
 
 Leftover: the old folder `…\OneDrive\Documents\Restaurant Game` is
 EMPTY; only Andreas can delete it (Explorer).
@@ -78,11 +78,9 @@ EMPTY; only Andreas can delete it (Explorer).
    build pass and the page still connects on a local run.
 
 **Waiting on Andreas:**
-- **Log the publishing tool in again** (2 minutes, needed before ANY
-  server publish): in a PowerShell window run `spacetime logout`, then
-  `spacetime login`, and sign in with your usual spacetimedb.com
-  account. Reply "έτοιμο". Why: the server refuses this PC's saved login
-  (26 Dec: signed with a key spacetimedb.com no longer offers).
+- **3-second washing: live?** yes/no. It is on staging. On live: a
+  backup by hand, then `spacetime publish --server cozybox -p . dunnin
+  --yes` (no table changes), then `git push origin main main:staging`.
 - **Checks on live after the 12 Dec publish** (about 10 minutes, PC,
   https://cozy-bistro.com, press Ctrl+F5 first). "Log out" is safe
   again.
@@ -184,7 +182,7 @@ EMPTY; only Andreas can delete it (Explorer).
   sends no mail). Idea: a "newest backup is older than 36 h" alert.
 
 ## History
-- 2026-12-26: washing at a sink 1 s -> 3 s (`v2/spacetime/src/wash_rules.rs`, `test:server` 118; local server: one wash timed at 3.1 s, "washing up" shown). Staging publish refused (login), so only committed.
+- 2026-12-26: washing at a sink 1 s -> 3 s (`v2/spacetime/src/wash_rules.rs`, `test:server` 118; local server: one wash timed at 3.1 s, "washing up" shown). First staging publish refused (old login); after a fresh `spacetime login` published to `dunnin-staging` with no table changes. A wash was not watched on staging (test account logged out).
 - 2026-12-26: Andreas saw plates being washed on LIVE; also "LEAK 1" now and then (79 of 80). Cause: the page stopped counting a leaving guest's plate as "in use" before the server marked it dirty. Fix: "in use" is read from the server's guest rows (`game/dishStockRules.ts` `dishesHeldByGuests`, 2 new tests, `test:page` 164, `tsc`). Local server: total right in 172 of 172 samples; old counting wrong in 31 of them. Live the same day (`22a636f`, page only; live page loads, no console errors).
 - 2026-12-17: PLATES FIX LIVE (Andreas: "Yes, go live", after Claude played staging itself: about 20 guests and 7 page refreshes on a throwaway account `plt_da4072`, total stayed 20, ended at 20/20 clean with 0 dirty, no console errors; the earlier local run was 22 visits). Server: clean rules-test build, `test:server` 115 pass, tunnel, `spacetime publish --server cozybox -p . dunnin --yes` (empty migration plan, data untouched; nightly backup runs on the box). Page: `git push origin main main:staging` with this commit. Commits `5590983`, `e41e65d`, `fe825d0`. Glasses not exercised.
 - 2026-12-12: PLATES FIX built and put on STAGING (was Next #2; `5590983`, `e41e65d`, `fe825d0`). Five faults found and fixed; 22 guest visits on a local server with the total unchanged; `test:server` 115, `test:page` 162, `tsc`. Server published to `dunnin-staging` (empty migration plan), page by `git push origin main:staging` (deploy run 49017132098; staging `index-CQkZtLGt.js`, live still `index-CnIB_CfX.js`); the last commit, `fe825d0`, pushed to staging after it. Details: `docs/decisions/vanishing-plates.md`, "Built".
