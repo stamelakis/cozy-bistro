@@ -4,7 +4,7 @@ import { WorldScene } from "../scene/WorldScene";
 import { ProgramGate } from "../scene/ProgramGate";
 import { LoadingCover } from "../ui/LoadingCover";
 import { Game } from "./Game";
-import { kindsTheServerLacks } from "./dishStockRules";
+import { dishesHeldByGuests, kindsTheServerLacks } from "./dishStockRules";
 import { isServerSim } from "./featureFlags";
 import { GuestSpawner } from "./GuestSpawner";
 import { DishwareLeakWatcher } from "../systems/DishwareLeakWatcher";
@@ -2021,7 +2021,12 @@ export class Engine {
       }
       // Wire SaveSystem → GuestSpawner so a refresh / cloud-load
       // doesn't permanently lose plates a mid-meal guest was holding.
-      this.game.gatherInFlightDishes = () => this.spawner?.getInFlightByKindTier() ?? [];
+      // Once the page follows the server's plates, "in use" comes from the
+      // server's guest rows too: the page drops a guest's dishes when they
+      // get up, the server only when they are gone.
+      this.game.gatherInFlightDishes = () => this.dishwareFollowsServer && this.cloud
+        ? dishesHeldByGuests(this.cloud.listActiveGuests())
+        : this.spawner?.getInFlightByKindTier() ?? [];
       if (this.router) {
         this.router.setDishwareLogger((msg) => this.dishwareLeakWatcher?.record(msg));
       }
