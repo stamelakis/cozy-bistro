@@ -19,8 +19,7 @@ results: `ops/backend/README.md`.
 non-admin page was open on live on 12 Dec at 13:50 UTC. Tester feedback
 so far: none (`docs/decisions/tester-feedback.md`).
 
-**In progress / unfinished:** the plate count fix is committed on local
-`main`, waiting for his OK to push (Next #2).
+**In progress / unfinished:** nothing.
 
 Leftover: the old folder `…\OneDrive\Documents\Restaurant Game` is
 EMPTY; only Andreas can delete it (Explorer).
@@ -39,10 +38,9 @@ EMPTY; only Andreas can delete it (Explorer).
 **Next:**
 1. [you: 10 minutes on live, with logins] The checks of the 12 Dec
    publish that need a login: steps under "Waiting on Andreas".
-2. [you: say if it goes live] Plates "LEAK 1" flicker (Andreas saw it on
-   live, 26 Dec): fixed on local `main`, NOT pushed, so not on staging or
-   live. Page only, no server change; `git push origin main main:staging`
-   deploys it. Then: the card's account stays 80/80 while guests leave.
+2. [you: a look on live, 2 minutes] The "LEAK 1" flicker fix is live
+   since 26 Dec (`22a636f`). Press Ctrl+F5; while guests leave, the
+   Dishware card should show no LEAK.
 3. [you: a look on 15 Dec and on 7 Jan] The Christmas event switches on
    by itself on cozy-bistro.com on 15 Dec and off after 6 Jan (UTC).
    This closes the "Done when" line in
@@ -77,7 +75,6 @@ EMPTY; only Andreas can delete it (Explorer).
    build pass and the page still connects on a local run.
 
 **Waiting on Andreas:**
-- **The plate count fix: live?** (Next #2) yes/no.
 - **Washing is very quick** (Andreas, 26 Dec: barely noticed it): 0.5 s
   to pick up, 1 s at the sink. Make it longer, e.g. 3 s at the sink (a
   server change; the waiter is busy a little longer)? yes/no.
@@ -182,7 +179,7 @@ EMPTY; only Andreas can delete it (Explorer).
   sends no mail). Idea: a "newest backup is older than 36 h" alert.
 
 ## History
-- 2026-12-26: Andreas saw plates being washed on LIVE; also "LEAK 1" now and then (79 of 80). Cause: the page stopped counting a leaving guest's plate as "in use" before the server marked it dirty. Fix: "in use" is read from the server's guest rows (`game/dishStockRules.ts` `dishesHeldByGuests`, 2 new tests, `test:page` 164, `tsc`). Local server: total right in 172 of 172 samples; old counting wrong in 31 of them. Not pushed.
+- 2026-12-26: Andreas saw plates being washed on LIVE; also "LEAK 1" now and then (79 of 80). Cause: the page stopped counting a leaving guest's plate as "in use" before the server marked it dirty. Fix: "in use" is read from the server's guest rows (`game/dishStockRules.ts` `dishesHeldByGuests`, 2 new tests, `test:page` 164, `tsc`). Local server: total right in 172 of 172 samples; old counting wrong in 31 of them. Live the same day (`22a636f`, page only; live page loads, no console errors).
 - 2026-12-17: PLATES FIX LIVE (Andreas: "Yes, go live", after Claude played staging itself: about 20 guests and 7 page refreshes on a throwaway account `plt_da4072`, total stayed 20, ended at 20/20 clean with 0 dirty, no console errors; the earlier local run was 22 visits). Server: clean rules-test build, `test:server` 115 pass, tunnel, `spacetime publish --server cozybox -p . dunnin --yes` (empty migration plan, data untouched; nightly backup runs on the box). Page: `git push origin main main:staging` with this commit. Commits `5590983`, `e41e65d`, `fe825d0`. Glasses not exercised.
 - 2026-12-12: PLATES FIX built and put on STAGING (was Next #2; `5590983`, `e41e65d`, `fe825d0`). Five faults found and fixed; 22 guest visits on a local server with the total unchanged; `test:server` 115, `test:page` 162, `tsc`. Server published to `dunnin-staging` (empty migration plan), page by `git push origin main:staging` (deploy run 49017132098; staging `index-CQkZtLGt.js`, live still `index-CnIB_CfX.js`); the last commit, `fe825d0`, pushed to staging after it. Details: `docs/decisions/vanishing-plates.md`, "Built".
 - 2026-12-12: LIVE PUBLISH (Andreas: "B, go live now", without his second staging try; was Next #1 and #2, and Next #7's publish). Before: `npm run test:server` 108 pass from a clean build (a stale test cache first showed 3 false failures), `npm run test:page` 153, tsc, `spacetime build`. Backup by hand on the box, `cozybistro-20261212-145722` (28 MB, 4 s down). Server to `dunnin-staging` first, then `dunnin`, 14:57 UTC: `auth_record` got `logged_out_identity`; new `holiday_progress`, `holiday_test`, `private_message`, `reset_note`, `feedback_note` and three views; live still has 3 accounts and 3 restaurants. `bootstrap_private_lists` run once on both: 0 moved, 0 deleted (the old lists were empty). Page: `61e82d9` merged into `main` (`43dfd16`), bindings regenerated (`82ff67c`), `git push origin main main:staging`; deploy run 48988711684 passed (the staging run was cancelled by it, as usual). Live serves `index-CnIB_CfX.js` (same name as the PowerShell build), staging `index-3jsPP0wI.js`; both contain `holiday_progress`, `my_private_messages`, `logged_out_identity`. In a browser on live, not logged in: connected, login form, no read error. `visitor.mjs` on live: login form at 4.4 s cold, 1.5 s warm. No error in the live server log after the publish. Not checked: anything behind a login; the event switching on (15 Dec). The push put 82 commits on the PUBLIC GitHub repository, among them the notes on the password weakness.
