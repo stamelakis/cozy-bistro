@@ -121,7 +121,9 @@ the login has to be run from those tools; signing in from the Terminal panel
 ## Everyday tasks
 
 Open the tunnel first (leave the window open while you work; the keep-alive
-option stops it from dropping after a few idle minutes):
+option stops it from dropping after a few idle minutes). Check that nothing
+else on the PC listens on 3100: a dev server of `prokirixeis-app` did on
+26 Dec 2026.
 
 ```
 ssh -i ~/.ssh/hetzner -o ServerAliveInterval=30 -N -L 3100:127.0.0.1:3100 root@178.104.158.125

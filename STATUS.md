@@ -2,8 +2,10 @@
 
 Updated: 2026-12-26
 
-**Status:** ✅ LIVE UPDATED on 17 Dec 2026 with the plates fix (server
-`dunnin` and page; staging has the same). Before that, 12 Dec 2026,
+**Status:** ✅ LIVE. Updated 26 Dec 2026: the "LEAK 1" card fix (page)
+and a 3 s wash at the sink (server `dunnin` and `dunnin-staging`; wash
+seen on live by Andreas). The plates fix itself went live 17 Dec.
+Before that, 12 Dec 2026,
 14:58 UTC: server (`dunnin` and `dunnin-staging`) and page (`82ff67c`)
 carried everything built since 23 Nov: the Christmas event (off until
 15 Dec, UTC), the "Log out" fix, the shared-browser, saved-game and
@@ -41,15 +43,14 @@ EMPTY; only Andreas can delete it (Explorer).
 2. [you: a look on live, 1 minute] While guests leave, the Dishware
    card should show no "LEAK 1" (`22a636f`). The 3 s sink wash
    (`8ab75c2`) is seen on live (Andreas, 26 Dec).
-3. [you: a look on 15 Dec and on 7 Jan] The Christmas event switches on
-   by itself on cozy-bistro.com on 15 Dec and off after 6 Jan (UTC).
-   This closes the "Done when" line in
-   `docs/decisions/christmas-event.md`.
-4. [you: try the Christmas event on staging, best before 15 Dec] It
-   went live without his second try (his call, 12 Dec). Still open from
-   his first try on 29 Nov: a 10–20 s freeze at the switch (not
-   reproduced) and the winter look B (`84bca61`), which he has not seen.
-   Steps under "Waiting on Andreas".
+3. [you: a look now and on 7 Jan] The Christmas event has been on since
+   15 Dec (UTC) and goes off after 6 Jan. This closes the "Done when"
+   line in `docs/decisions/christmas-event.md`.
+4. [you: try the Christmas event on staging] It went live without his
+   second try (his call, 12 Dec). Still open from his first try on
+   29 Nov: a 10–20 s freeze at the switch (not reproduced) and the winter
+   look B (`84bca61`), which he has not seen. Steps under "Waiting on
+   Andreas".
 5. [you: approve the "done when" line] Drinks sell from day one
    (**Andreas chose B on 2 Dec**): with no bar, about half the table
    guests add a drink and the chef makes it; with a bar and a barman
@@ -95,10 +96,12 @@ EMPTY; only Andreas can delete it (Explorer).
      test account (private window). Expect: both see it.
   Report: "όλα οκ", or the step number that looked wrong (a screenshot
   helps).
-- **On 15 Dec:** open cozy-bistro.com logged in. Expect a Christmas
-  card "0 / 200" and the winter street. Reply "φαίνεται" or "όχι".
-- **Try the Christmas event on staging** (about 10 minutes, PC, best
-  before 15 Dec):
+- **Christmas event (on since 15 Dec):** open cozy-bistro.com logged
+  in. Expect a Christmas card and the winter street. Reply "φαίνεται"
+  or "όχι".
+- **Try the Christmas event on staging** (about 10 minutes, PC). While
+  the real event is on (to 6 Jan) the street stays wintry, so the freeze
+  at the switch and step 5 can only be tried after that:
   1. Open https://cozy-bistro.com/staging/cozy-bistro-3d/?env=staging
      and RELOAD it (Ctrl+F5), logged in as `dunnin`. Wait a minute:
      staff should start cooking.
@@ -163,7 +166,7 @@ EMPTY; only Andreas can delete it (Explorer).
 - No drink is sold before tier 3, and a menu with a drink but no main
   course makes every guest wait 2 minutes and leave unpaid (found
   2 Dec, local run; Next #5). Side dishes never sell either.
-- Plates: fixed and live (17 Dec). Not tried: glasses (needs a barman,
+- Plates: fixed and live (17 and 26 Dec). Not tried: glasses (needs a barman,
   tier 2), a restaurant bigger than 4 seats, a saved game that arrives
   more than 10 s after login (would get the starting stock).
 - Event switch froze Andreas's screen 10–20 s on staging (29 Nov).
