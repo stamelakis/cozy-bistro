@@ -38,10 +38,9 @@ EMPTY; only Andreas can delete it (Explorer).
 **Next:**
 1. [you: 10 minutes on live, with logins] The checks of the 12 Dec
    publish that need a login: steps under "Waiting on Andreas".
-2. [you: a look on live, 2 minutes] Both live since 26 Dec. Press
-   Ctrl+F5; while guests leave, the Dishware card shows no "LEAK 1"
-   (`22a636f`), and a waiter stands about 3 s "washing up" at the sink
-   (`8ab75c2`).
+2. [you: a look on live, 1 minute] While guests leave, the Dishware
+   card should show no "LEAK 1" (`22a636f`). The 3 s sink wash
+   (`8ab75c2`) is seen on live (Andreas, 26 Dec).
 3. [you: a look on 15 Dec and on 7 Jan] The Christmas event switches on
    by itself on cozy-bistro.com on 15 Dec and off after 6 Jan (UTC).
    This closes the "Done when" line in
@@ -177,6 +176,7 @@ EMPTY; only Andreas can delete it (Explorer).
   sends no mail). Idea: a "newest backup is older than 36 h" alert.
 
 ## History
+- 2026-12-26: Andreas sees the longer (3 s) washing on live.
 - 2026-12-26: washing at a sink 1 s -> 3 s (`v2/spacetime/src/wash_rules.rs`, `test:server` 118; local server: one wash timed at 3.1 s, "washing up" shown). First staging publish refused (old login); after a fresh `spacetime login` published to `dunnin-staging` with no table changes. A wash was not watched on staging (test account logged out). LIVE the same day (his OK): backup by hand `cozybistro-20261226-143219` (47 MB), `dunnin` published with no table changes, no errors in its log.
 - 2026-12-26: Andreas saw plates being washed on LIVE; also "LEAK 1" now and then (79 of 80). Cause: the page stopped counting a leaving guest's plate as "in use" before the server marked it dirty. Fix: "in use" is read from the server's guest rows (`game/dishStockRules.ts` `dishesHeldByGuests`, 2 new tests, `test:page` 164, `tsc`). Local server: total right in 172 of 172 samples; old counting wrong in 31 of them. Live the same day (`22a636f`, page only; live page loads, no console errors).
 - 2026-12-17: PLATES FIX LIVE (Andreas: "Yes, go live", after Claude played staging itself: about 20 guests and 7 page refreshes on a throwaway account `plt_da4072`, total stayed 20, ended at 20/20 clean with 0 dirty, no console errors; the earlier local run was 22 visits). Server: clean rules-test build, `test:server` 115 pass, tunnel, `spacetime publish --server cozybox -p . dunnin --yes` (empty migration plan, data untouched; nightly backup runs on the box). Page: `git push origin main main:staging` with this commit. Commits `5590983`, `e41e65d`, `fe825d0`. Glasses not exercised.
