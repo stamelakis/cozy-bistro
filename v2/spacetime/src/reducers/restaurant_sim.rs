@@ -14,6 +14,7 @@
 use spacetimedb::{reducer, ReducerContext, ScheduleAt, Table, TimeDuration, Timestamp};
 use crate::wish_rules;
 use crate::guest_tick_rules;
+use crate::wash_rules;
 use crate::tables::{
     active_guest, active_menu, active_ticket, auth_record, building, clue_hunt, customer_archetype, dirty_pile,
     dishware_pool, dishwasher_batch, furniture_cost, furniture_inventory, furniture_meta, hired_staff_member, ingredient_cost, layout_preset, pantry_stock,
@@ -6220,8 +6221,6 @@ fn tick_wash_trip(ctx: &ReducerContext, a: StaffActor, dt_ms: i64) {
     /// Dwell at the pickup spot — short, just enough to read as
     /// "grabbing the dirty plate."
     const WASH_PICKUP_DWELL_MS: i64 = 500;
-    /// Dwell at the wash station — longer to read as "loading."
-    const WASH_DROP_DWELL_MS: i64 = 1_000;
 
     // H.52 — waiter walk-speed gets +10% per training level.
     // Phase M.27 — obstacle + stair-aware step (was path_step_same_floor). Wash
@@ -6254,7 +6253,11 @@ fn tick_wash_trip(ctx: &ReducerContext, a: StaffActor, dt_ms: i64) {
     if a.state == "working" {
         let dwell_done = match a.wash_phase.as_str() {
             "pickup" => new_clock >= WASH_PICKUP_DWELL_MS,
-            "drop" => new_clock >= WASH_DROP_DWELL_MS,
+            // A sink takes longer than a dishwasher (wash_rules.rs).
+            "drop" => new_clock >= wash_rules::wash_drop_dwell_ms(
+                &ctx.db.placed_furniture().uid().find(a.wash_target_uid.clone())
+                    .map(|s| s.def_id).unwrap_or_default(),
+            ),
             _ => false,
         };
         if dwell_done {

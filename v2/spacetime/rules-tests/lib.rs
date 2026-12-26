@@ -18,3 +18,6 @@ pub mod login_rules;
 
 #[path = "../src/message_rules.rs"]
 pub mod message_rules;
+
+#[path = "../src/wash_rules.rs"]
+pub mod wash_rules;
