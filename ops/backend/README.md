@@ -86,6 +86,7 @@ On the box itself (install day, 2026-11-22):
 | Real Caddy with TLS: certificate, ping, token exchange | passed |
 | From outside: publish, SQL, logs, schema, call, other databases, 17 path tricks (`..`, `%2e`, `%2f`, `//`, capitals) | all 404; ports 3000/3100 closed |
 | Every other vhost on the box before and after the Caddy reload | same answers (12 addresses) |
+| Old v1 connections refused (27 Dec 2026; why: `caddy-block.txt`): v1, mixed, doubled and missing protocol headers | 404 on `dunnin` and `dunnin-staging`; v2 and v3 pass; 14 addresses on the box answer as before |
 | Nightly job by hand | 2 s of downtime, 1.9 MB encrypted backup, restaurant and login intact |
 | First scheduled nightly run (23 Nov, 03:30:01) | **skipped**: it lost its lock to the uptime check, which started in the same second |
 | After the lock fix (23 Nov): 8 cases in a container, old scripts against new; then the nightly job by hand on the box | passed; 2 s of downtime, 2.3 MB backup, restaurant and login intact |

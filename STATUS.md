@@ -65,9 +65,9 @@ EMPTY; only Andreas can delete it (Explorer).
    when: both open properly on a local run, phone and PC size.
 7. [you: OK to go live] Scrambled passwords in a server-only list
    (**Andreas chose A on 27 Dec**): built and tried on this PC, server
-   only. Order: first the gateway setting (Claude's project memory), then staging, then live, then he changes the
-   `dunnin` password. Steps: `docs/decisions/public-passwords.md`,
-   "Built and tried locally".
+   only. Staging first, then live, then he changes the `dunnin`
+   password. Steps: `docs/decisions/public-passwords.md`, "Built and
+   tried locally". The gateway part is live since 27 Dec.
 8. [you: approve] Tidy-up, page only: take out the "may be missing"
    casts now that server and page are both live (`ServerViews`,
    `adminDismissResetNote` and the holiday tables in
@@ -118,11 +118,15 @@ EMPTY; only Andreas can delete it (Explorer).
   5. Switch the event off in Dev tools and reload. Expect: normal
      street, Winter Lodge still yours.
   Report: "όλα οκ", or the step number that looked wrong.
-- **Passwords: OK to go live?** Choice A is built and tried on this PC.
-  Two steps on the live server, each with a backup first and your OK:
-  a small gateway setting, then the new server version (one brief
-  disconnect). Do NOT change the `dunnin` password before both are live;
-  change it right after, to a long one used nowhere else.
+- **Passwords: OK to publish?** The new server version (one brief
+  disconnect, backup first). Right after it: change the `dunnin`
+  password to a long one used nowhere else, and change it on any other
+  site where it is used. The other two accounts' passwords may have been
+  seen too (same page, last section); nobody has told those players.
+- **OK to edit the education project's copy of the gateway file?**
+  (`Caddyfile`, only our `db.cozy-bistro.com` rule.) The live file has
+  the 27 Dec block; until the copy has it, installing that copy would
+  open the password leak again.
 - **Drinks (B chosen): is the "done when" line right?** It is in
   `docs/decisions/drinks-without-barman.md`, "Chosen: B". Reply "ok"
   or what to change. And: should guests also order side dishes, so
@@ -174,6 +178,7 @@ EMPTY; only Andreas can delete it (Explorer).
   sends no mail). Idea: a "newest backup is older than 36 h" alert.
 
 ## History
+- 2026-12-27: Gateway block LIVE (Andreas: "Put it live"), 16:05 UTC: `db.cozy-bistro.com` lets only v2/v3 connections through; on v1 the server handed plain login passwords to listeners. Tested first on this PC with the same Caddy 2.11.4 (leak shown with the old rules, gone with the new; 20 ways around it refused; `ways-in.mjs` 21 of 21 through it; the change and its undo rehearsed). After: v1 refused and v2/v3 accepted on `dunnin` and `dunnin-staging`, 14 addresses on the box answer as before, live and staging pages connect and show the login form. Not checked: a login on live. Undo: `/opt/edu-admin/Caddyfile.bak-20261227-160511`, then a reload. Why: `docs/decisions/public-passwords.md`, last section.
 - 2026-12-27: Scrambled passwords moved to a server-only list (was Next #7, choice A; server only, NOT on staging or live). New private table `auth_secret`, one-time move `bootstrap_auth_secrets`, rules in `login_rules.rs` (5 new tests). `test:server` 123, `test:page` 164. Throwaway local server, old module with 3 accounts, new one on top: logins, reset, sign-up and log out work before and after the move; outsider, player and game admin cannot read the list. `/security-review`: no findings in the change. Real Edge: `ways-in.mjs` 21 of 21, `two-accounts.mjs relogin` keeps restaurant, chef and money. Not checked: staging, live, a real phone. Record: `docs/decisions/public-passwords.md`.
 - 2026-12-26: Andreas sees the longer (3 s) washing on live.
 - 2026-12-26: washing at a sink 1 s -> 3 s (`v2/spacetime/src/wash_rules.rs`, `test:server` 118; local server: one wash timed at 3.1 s, "washing up" shown). First staging publish refused (old login); after a fresh `spacetime login` published to `dunnin-staging` with no table changes. A wash was not watched on staging (test account logged out). LIVE the same day (his OK): backup by hand `cozybistro-20261226-143219` (47 MB), `dunnin` published with no table changes, no errors in its log.

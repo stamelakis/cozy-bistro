@@ -16,6 +16,11 @@
 # (disk and CPU for free), and offers SQL and log endpoints. The game needs only these: the WebSocket
 # (subscribe), the short-lived token exchange before it, and ping for the uptime check. Publishing the
 # module goes through an SSH tunnel to 127.0.0.1:3100, never through here. Do not widen this to /v1/*.
+#
+# WHY ONLY v2 AND v3 CONNECTIONS (27 Dec 2026): on the old v1 connection type the server tells every listener
+# of a public list WHICH call changed it, with its arguments. A login changes the public account list, so its
+# plain password went to any v1 listener. The page uses v3 (or v2), which do not carry that. Never let v1
+# through again; both lines of the rule are needed (the "not" one catches a second protocol header).
 
 db.cozy-bistro.com {
 	header {
@@ -23,8 +28,16 @@ db.cozy-bistro.com {
 		X-Content-Type-Options "nosniff"
 		-Server
 	}
-	@game path /v1/ping /v1/identity/websocket-token /v1/database/dunnin/subscribe /v1/database/dunnin-staging/subscribe
+	@game path /v1/ping /v1/identity/websocket-token
 	handle @game {
+		reverse_proxy cozybistro-stdb:3000
+	}
+	@live {
+		path /v1/database/dunnin/subscribe /v1/database/dunnin-staging/subscribe
+		header_regexp Sec-WebSocket-Protocol (?i)^\s*v[23]\.bsatn\.spacetimedb\s*(,|$)
+		not header_regexp Sec-WebSocket-Protocol (?i)v1
+	}
+	handle @live {
 		reverse_proxy cozybistro-stdb:3000
 	}
 	handle {

@@ -254,9 +254,23 @@ Real Edge on the same server with today's page: `ways-in.mjs` 21 of 21;
 out, on the same browser and on a second one. Not checked: staging,
 live, a real phone.
 
-**To go live** (needs Andreas's OK): first the gateway setting
-(STATUS Next #7); a backup by hand; publish to
+**To go live** (needs Andreas's OK): a backup by hand; publish to
 `dunnin-staging`, call `bootstrap_auth_secrets`, check that every
 `auth_record.password_hash` is empty and that a login works; then the
 same on `dunnin`. The hashes stay readable until the move is called.
 The generated page code does not have to change for this publish.
+
+## Found while testing: plain passwords on the old connection type
+
+Closed on live and staging, 27 Dec 2026, 16:05 UTC. The server still
+accepted SpacetimeDB's old v1 connections. On those it sends every
+listener of a public list the call that changed it, WITH its arguments,
+so each login and sign-up handed its plain password to anyone listening.
+Seen on a throwaway local server, also through a gateway with live's
+rules; not tried with real accounts. Whether anyone listened cannot be
+known. The page was never affected (v3 connection, no password in what
+it receives). Closed at the gateway: only v2 and v3 pass
+(`ops/backend/caddy-block.txt`). Tried first locally with the same Caddy
+(2.11.4), `ways-in.mjs` 21 of 21 through it. So every password used on
+live before that moment should count as possibly seen, not only
+`dunnin`'s.
