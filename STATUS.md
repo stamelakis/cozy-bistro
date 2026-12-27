@@ -2,7 +2,8 @@
 
 Updated: 2026-12-27
 
-**Status:** ✅ LIVE. Updated 26 Dec 2026: the "LEAK 1" card fix (page)
+**Status:** ✅ LIVE. Updated 27 Dec 2026: scrambled passwords in a
+server-only list (server only) and the gateway block. 26 Dec: the "LEAK 1" card fix (page)
 and a 3 s wash at the sink (server `dunnin` and `dunnin-staging`; wash
 seen on live by Andreas). The plates fix itself went live 17 Dec.
 Before that, 12 Dec 2026,
@@ -16,7 +17,8 @@ login are Andreas's (below). The game runs on our own server since
 23 Nov (SpacetimeDB 2.3.0, `wss://db.cozy-bistro.com`); runbook and test
 results: `ops/backend/README.md`.
 
-**Players on live:** 3 accounts: `dunnin` (admin), `11111111111`
+**Players on live:** 4 accounts (27 Dec): `matest1` (signed up 20 Dec,
+not known whose), `dunnin` (admin), `11111111111`
 (23 Nov, restaurant 4097), and **`arnehuo`, signed up 6 Dec**; a
 non-admin page was open on live on 12 Dec at 13:50 UTC. Tester feedback
 so far: none (`docs/decisions/tester-feedback.md`).
@@ -63,11 +65,9 @@ EMPTY; only Andreas can delete it (Explorer).
    bar; on PC the Recipes dropdown jumps over the top bar half a second
    after opening (may be the test browser's size; check first). Done
    when: both open properly on a local run, phone and PC size.
-7. [you: OK to go live] Scrambled passwords in a server-only list
-   (**Andreas chose A on 27 Dec**): built and tried on this PC, server
-   only. Staging first, then live, then he changes the `dunnin`
-   password. Steps: `docs/decisions/public-passwords.md`, "Built and
-   tried locally". The gateway part is live since 27 Dec.
+7. [you: 3 minutes, a login] Change the `dunnin` password on live, then
+   on staging: steps under "Waiting on Andreas". Passwords are in a
+   server-only list on both since 27 Dec.
 8. [you: approve] Tidy-up, page only: take out the "may be missing"
    casts now that server and page are both live (`ServerViews`,
    `adminDismissResetNote` and the holiday tables in
@@ -118,11 +118,16 @@ EMPTY; only Andreas can delete it (Explorer).
   5. Switch the event off in Dev tools and reload. Expect: normal
      street, Winter Lodge still yours.
   Report: "όλα οκ", or the step number that looked wrong.
-- **Passwords: OK to publish?** The new server version (one brief
-  disconnect, backup first). Right after it: change the `dunnin`
-  password to a long one used nowhere else, and change it on any other
-  site where it is used. The other two accounts' passwords may have been
-  seen too (same page, last section); nobody has told those players.
+- **Change the `dunnin` password** (live first, then the same on
+  staging), to a long one used nowhere else:
+  1. Private window, https://cozy-bistro.com: "Forgot?", username
+     `dunnin`, any message, send.
+  2. Normal window, logged in as `dunnin`: "Dev tools", the password
+     request, type the new password, "Reset".
+  3. "Log out", log in with the new one. Expect: the same restaurant.
+  Change it too on any other site where the old one is used. The other
+  accounts' passwords (`arnehuo`, `11111111111`, `matest1`) may have
+  been seen before 27 Dec; nobody has told those players.
 - **OK to edit the education project's copy of the gateway file?**
   (`Caddyfile`, only our `db.cozy-bistro.com` rule.) The live file has
   the 27 Dec block; until the copy has it, installing that copy would
@@ -148,10 +153,11 @@ EMPTY; only Andreas can delete it (Explorer).
   shows a real error screen; ask him to retry and screenshot it.
 
 **Known problems:**
-- Every page, and anyone outside the game, can read the account list
-  with the scrambled passwords (weak scrambling), on LIVE and staging
-  (Next #7: the fix is built, not live). Private messages, notes and feedback are
-  server-only since 12 Dec.
+- A page open while the server is away for a few seconds (nightly backup
+  03:30 UTC, a publish) can lose its saved key: one failed reconnect
+  deletes it (`onConnectError` in `SpacetimeClient.ts`), so the player
+  would have to log in again. Seen on staging 27 Dec on a logged-out
+  page; for a logged-in one read in the code, not tried.
 - Not checked on live since the publish: everything behind a login
   (Next #1). Checked there without a login: the page loads, connects
   and shows the login form.
@@ -178,6 +184,7 @@ EMPTY; only Andreas can delete it (Explorer).
   sends no mail). Idea: a "newest backup is older than 36 h" alert.
 
 ## History
+- 2026-12-27: Private password list LIVE (Andreas: "Publish it"). Before: clean `test:server` 123, `test:page` 164. `dunnin-staging`, then a backup by hand (`cozybistro-20261227-161230`, 43 MB), then `dunnin`, 16:12 UTC; only change in the plan: the new private table. `bootstrap_auth_secrets` on both: 2 and 4 moved, the private list equals the old hashes exactly, public fields empty, row counts unchanged, outsider refused, a wrong password refused. Both pages connect, login form shown. Tunnel on port 3120 (3100 was taken by prokirixeis-app). Not checked: a login with a right password on live.
 - 2026-12-27: Gateway block LIVE (Andreas: "Put it live"), 16:05 UTC: `db.cozy-bistro.com` lets only v2/v3 connections through; on v1 the server handed plain login passwords to listeners. Tested first on this PC with the same Caddy 2.11.4 (leak shown with the old rules, gone with the new; 20 ways around it refused; `ways-in.mjs` 21 of 21 through it; the change and its undo rehearsed). After: v1 refused and v2/v3 accepted on `dunnin` and `dunnin-staging`, 14 addresses on the box answer as before, live and staging pages connect and show the login form. Not checked: a login on live. Undo: `/opt/edu-admin/Caddyfile.bak-20261227-160511`, then a reload. Why: `docs/decisions/public-passwords.md`, last section.
 - 2026-12-27: Scrambled passwords moved to a server-only list (was Next #7, choice A; server only, NOT on staging or live). New private table `auth_secret`, one-time move `bootstrap_auth_secrets`, rules in `login_rules.rs` (5 new tests). `test:server` 123, `test:page` 164. Throwaway local server, old module with 3 accounts, new one on top: logins, reset, sign-up and log out work before and after the move; outsider, player and game admin cannot read the list. `/security-review`: no findings in the change. Real Edge: `ways-in.mjs` 21 of 21, `two-accounts.mjs relogin` keeps restaurant, chef and money. Not checked: staging, live, a real phone. Record: `docs/decisions/public-passwords.md`.
 - 2026-12-26: Andreas sees the longer (3 s) washing on live.

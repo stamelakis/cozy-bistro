@@ -1,7 +1,8 @@
 # Every page can read the scrambled passwords. What to do?
 
-**Andreas chose A on 27 Dec 2026. Built and tried on this PC; NOT on
-staging or live yet: see "Built and tried locally" at the end.**
+**Andreas chose A on 27 Dec 2026. LIVE since 27 Dec 2026, 16:12 UTC, on
+staging and live: see "Built and tried locally" at the end. The text
+below describes how it was before.**
 
 Prep for STATUS Next #6 (the choice), written 8 Dec 2026. No product code was
 changed for this page. Nothing was sent to live or staging; the facts
@@ -254,7 +255,7 @@ Real Edge on the same server with today's page: `ways-in.mjs` 21 of 21;
 out, on the same browser and on a second one. Not checked: staging,
 live, a real phone.
 
-**To go live** (needs Andreas's OK): a backup by hand; publish to
+**How it went live** (27 Dec 2026): a backup by hand; publish to
 `dunnin-staging`, call `bootstrap_auth_secrets`, check that every
 `auth_record.password_hash` is empty and that a login works; then the
 same on `dunnin`. The hashes stay readable until the move is called.
