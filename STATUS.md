@@ -128,10 +128,6 @@ EMPTY; only Andreas can delete it (Explorer).
   Change it too on any other site where the old one is used. The other
   accounts' passwords (`arnehuo`, `11111111111`, `matest1`) may have
   been seen before 27 Dec; nobody has told those players.
-- **OK to edit the education project's copy of the gateway file?**
-  (`Caddyfile`, only our `db.cozy-bistro.com` rule.) The live file has
-  the 27 Dec block; until the copy has it, installing that copy would
-  open the password leak again.
 - **Drinks (B chosen): is the "done when" line right?** It is in
   `docs/decisions/drinks-without-barman.md`, "Chosen: B". Reply "ok"
   or what to change. And: should guests also order side dishes, so
@@ -143,10 +139,7 @@ EMPTY; only Andreas can delete it (Explorer).
 - Other projects, his call: (a) the live `/opt/offsite-push.sh` is newer than
   its copies in the TakeaSeat repo (`server/offsite-push.sh`) and the
   education repo (`ops/offsite-push.sh`); neither copy has the webstudio and
-  cozybistro lines, so installing a repo copy would drop them. (b) The
-  education repo has three unpushed commits from the install (`fd35a37`
-  Caddyfile + compose network, `b6d55e4` and `8c433c6` BOX.md); the live
-  files already match them. (c) Docker on the shared box restarted on
+  cozybistro lines, so installing a repo copy would drop them. (b) Docker on the shared box restarted on
   30 Nov 10:04 UTC; every site was away about a minute and came back by
   itself. Why was not looked into.
 - Still open from earlier: the friend's iPhone black screen — next failed boot
@@ -184,6 +177,7 @@ EMPTY; only Andreas can delete it (Explorer).
   sends no mail). Idea: a "newest backup is older than 36 h" alert.
 
 ## History
+- 2026-12-27: The education project's copy of the gateway file has the block too (Andreas: "yes update it"): its commit `0a0cfd4`, not pushed, only our rule changed, file identical to live. Its older worktrees keep old copies.
 - 2026-12-27: Private password list LIVE (Andreas: "Publish it"). Before: clean `test:server` 123, `test:page` 164. `dunnin-staging`, then a backup by hand (`cozybistro-20261227-161230`, 43 MB), then `dunnin`, 16:12 UTC; only change in the plan: the new private table. `bootstrap_auth_secrets` on both: 2 and 4 moved, the private list equals the old hashes exactly, public fields empty, row counts unchanged, outsider refused, a wrong password refused. Both pages connect, login form shown. Tunnel on port 3120 (3100 was taken by prokirixeis-app). Not checked: a login with a right password on live.
 - 2026-12-27: Gateway block LIVE (Andreas: "Put it live"), 16:05 UTC: `db.cozy-bistro.com` lets only v2/v3 connections through; on v1 the server handed plain login passwords to listeners. Tested first on this PC with the same Caddy 2.11.4 (leak shown with the old rules, gone with the new; 20 ways around it refused; `ways-in.mjs` 21 of 21 through it; the change and its undo rehearsed). After: v1 refused and v2/v3 accepted on `dunnin` and `dunnin-staging`, 14 addresses on the box answer as before, live and staging pages connect and show the login form. Not checked: a login on live. Undo: `/opt/edu-admin/Caddyfile.bak-20261227-160511`, then a reload. Why: `docs/decisions/public-passwords.md`, last section.
 - 2026-12-27: Scrambled passwords moved to a server-only list (was Next #7, choice A; server only, NOT on staging or live). New private table `auth_secret`, one-time move `bootstrap_auth_secrets`, rules in `login_rules.rs` (5 new tests). `test:server` 123, `test:page` 164. Throwaway local server, old module with 3 accounts, new one on top: logins, reset, sign-up and log out work before and after the move; outsider, player and game admin cannot read the list. `/security-review`: no findings in the change. Real Edge: `ways-in.mjs` 21 of 21, `two-accounts.mjs relogin` keeps restaurant, chef and money. Not checked: staging, live, a real phone. Record: `docs/decisions/public-passwords.md`.
