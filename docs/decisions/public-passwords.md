@@ -1,5 +1,8 @@
 # Every page can read the scrambled passwords. What to do?
 
+**Andreas chose A on 27 Dec 2026. Built and tried on this PC; NOT on
+staging or live yet: see "Built and tried locally" at the end.**
+
 Prep for STATUS Next #6 (the choice), written 8 Dec 2026. No product code was
 changed for this page. Nothing was sent to live or staging; the facts
 below come from reading the code and SpacetimeDB's documentation.
@@ -221,3 +224,39 @@ These are STATUS Next #7 (prep) and #8 (your choice).
   (`spacetime sql --server http://127.0.0.1:3000`, anonymous) and see
   empty hash fields and no access to `auth_secret`; `ways-in.mjs`;
   `/security-review`.
+
+## Built and tried locally (A, 27 Dec 2026)
+
+**What was built** (server only, the page is unchanged): the private
+list `auth_secret`; `sign_up` and `admin_reset_password` write there;
+`login` reads it first and the old public field second; the one-time
+move `bootstrap_auth_secrets`. A password reset also empties the old
+public field of that account at once. Which hash counts, and what the
+move does, are rules in `login_rules.rs` with 5 new tests.
+
+**Tried on a throwaway server** (2.3.0 in Docker): the old module with
+three accounts, one of them logged out; an outsider read all three
+hashes. Then the new module on top, with no data removed:
+- before the move: login works, a wrong password is refused, an admin
+  reset works and the old password stops working, a new account leaves
+  no public hash;
+- the move run twice by a stranger: every public field empty, the
+  hashes moved unchanged;
+- after it: all four accounts log in, wrong and old passwords are
+  refused, a non-admin cannot reset, log out and login again works;
+- the private list is refused to a request with no login, to a player
+  and to the game's admin account. Only the database owner reads it.
+
+`npm run test:server` 123 pass (clean build), `npm run test:page` 164.
+`/security-review`: no findings in the change.
+Real Edge on the same server with today's page: `ways-in.mjs` 21 of 21;
+`two-accounts.mjs relogin`: same restaurant, chef and money after a log
+out, on the same browser and on a second one. Not checked: staging,
+live, a real phone.
+
+**To go live** (needs Andreas's OK): first the gateway setting
+(STATUS Next #7); a backup by hand; publish to
+`dunnin-staging`, call `bootstrap_auth_secrets`, check that every
+`auth_record.password_hash` is empty and that a login works; then the
+same on `dunnin`. The hashes stay readable until the move is called.
+The generated page code does not have to change for this publish.

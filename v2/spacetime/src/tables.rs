@@ -45,7 +45,10 @@ pub struct AuthRecord {
     pub identity: Identity,
     /// Original-case display name (matches Player.name).
     pub display_name: String,
-    /// SHA-256 hex of (salt || password) with "{salt_hex}${hash_hex}".
+    /// ALWAYS EMPTY since 2026-12-27. This list is public, so the
+    /// scrambled password lives in `auth_secret`. The column stays because
+    /// one cannot be taken out of a table with rows. NEVER write a hash
+    /// here (docs/decisions/public-passwords.md).
     pub password_hash: String,
     /// True for the admin account ("Dunnin"). Set by sign_up only
     /// when this is the first ever account with that username.
@@ -70,6 +73,20 @@ pub struct AuthRecord {
     /// Appended LAST + #[default] for an additive migration.
     #[default(Identity::ZERO)]
     pub logged_out_identity: Identity,
+}
+
+/// The scrambled password of each account. SERVER-ONLY: never add
+/// `public` here (anyone can ask the server for a public table, without a
+/// login; how that was checked:
+/// docs/decisions/public-passwords.md). Read and written only in
+/// reducers/auth.rs; which text counts is decided in login_rules.rs.
+#[table(name = auth_secret)]
+pub struct AuthSecret {
+    /// Lowercased username, same key as `auth_record.username`.
+    #[primary_key]
+    pub username: String,
+    /// SHA-256 hex of (salt || password) as "{salt_hex}${hash_hex}".
+    pub password_hash: String,
 }
 
 /// A ban applied to an account. One row per banned username; presence

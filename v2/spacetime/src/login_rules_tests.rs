@@ -374,3 +374,51 @@ fn two_accounts_take_turns_on_one_browser_and_each_keeps_its_own() {
     assert_eq!(s.things_of(4), bobs);
     assert_eq!(s.restaurant_owner.len(), 2);
 }
+
+// ---- Where the scrambled passwords are ----
+
+#[test]
+fn an_account_from_before_the_move_logs_in_with_the_public_field() {
+    assert_eq!(hash_that_counts(None, "aa$old"), Some("aa$old"));
+    assert_eq!(hash_that_counts(Some(""), "aa$old"), Some("aa$old"));
+}
+
+#[test]
+fn the_server_only_password_wins_over_the_public_field() {
+    // The admin set a new password before the move ran: the old one, still
+    // in the public field, must not open the account any more.
+    assert_eq!(hash_that_counts(Some("bb$new"), "aa$old"), Some("bb$new"));
+    assert_eq!(hash_that_counts(Some("bb$new"), ""), Some("bb$new"));
+}
+
+#[test]
+fn an_empty_text_is_never_a_password() {
+    assert_eq!(hash_that_counts(None, ""), None);
+    assert_eq!(hash_that_counts(Some(""), ""), None);
+}
+
+#[test]
+fn the_move_copies_once_and_never_overwrites_a_newer_password() {
+    assert_eq!(plan_hash_move(None, "aa$old"), HashMove::CopyThenBlank);
+    assert_eq!(plan_hash_move(Some(""), "aa$old"), HashMove::CopyThenBlank);
+    assert_eq!(plan_hash_move(Some("bb$new"), "aa$old"), HashMove::BlankOnly);
+    assert_eq!(plan_hash_move(Some("bb$new"), ""), HashMove::Done);
+    assert_eq!(plan_hash_move(None, ""), HashMove::Done);
+}
+
+#[test]
+fn the_same_password_opens_the_account_before_and_after_the_move() {
+    for start in [(None, "aa$old"), (Some("bb$new"), "aa$old"), (Some("bb$new"), ""), (None, "")] {
+        let (mut secret, mut public): (Option<&str>, &str) = start;
+        let before = hash_that_counts(secret, public);
+        for _run in 0..2 { // running the move twice changes nothing more
+            match plan_hash_move(secret, public) {
+                HashMove::Done => {}
+                HashMove::CopyThenBlank => { secret = Some(public); public = ""; }
+                HashMove::BlankOnly => { public = ""; }
+            }
+            assert_eq!(hash_that_counts(secret, public), before, "start {start:?}");
+            assert_eq!(public, "", "start {start:?}");
+        }
+    }
+}

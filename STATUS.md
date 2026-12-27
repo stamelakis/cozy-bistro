@@ -1,6 +1,6 @@
 # STATUS — Cozy Bistro 3D
 
-Updated: 2026-12-26
+Updated: 2026-12-27
 
 **Status:** ✅ LIVE. Updated 26 Dec 2026: the "LEAK 1" card fix (page)
 and a 3 s wash at the sink (server `dunnin` and `dunnin-staging`; wash
@@ -63,12 +63,11 @@ EMPTY; only Andreas can delete it (Explorer).
    bar; on PC the Recipes dropdown jumps over the top bar half a second
    after opening (may be the test browser's size; check first). Done
    when: both open properly on a local run, phone and PC size.
-7. [you: choose A, B or C] Hide the scrambled passwords (public
-   account table). Options and the recommendation (A) in
-   `docs/decisions/public-passwords.md`; the question is under
-   "Waiting on Andreas". Not started. Once chosen: a "done when" line,
-   tests and `/security-review` (a login change). Live needs his
-   separate OK.
+7. [you: OK to go live] Scrambled passwords in a server-only list
+   (**Andreas chose A on 27 Dec**): built and tried on this PC, server
+   only. Order: first the gateway setting (Claude's project memory), then staging, then live, then he changes the
+   `dunnin` password. Steps: `docs/decisions/public-passwords.md`,
+   "Built and tried locally".
 8. [you: approve] Tidy-up, page only: take out the "may be missing"
    casts now that server and page are both live (`ServerViews`,
    `adminDismissResetNote` and the holiday tables in
@@ -119,15 +118,11 @@ EMPTY; only Andreas can delete it (Explorer).
   5. Switch the event off in Dev tools and reload. Expect: normal
      street, Winter Lodge still yours.
   Report: "όλα οκ", or the step number that looked wrong.
-- **Passwords: A, B or C?** Anyone can read the accounts' scrambled
-  passwords; weak ones can be guessed at home, the admin's too. The
-  GitHub repository is public and since the 12 Dec push it holds these
-  notes in plain words (the code there showed the same before).
-  A = move them to a server-only list (small, players notice nothing;
-  afterwards you change the `dunnin` password once). B = A plus slow
-  scrambling and a pause after wrong tries (2–3 sessions, page too).
-  C = sign-in through an outside service (large). Recommended: A.
-  `docs/decisions/public-passwords.md`
+- **Passwords: OK to go live?** Choice A is built and tried on this PC.
+  Two steps on the live server, each with a backup first and your OK:
+  a small gateway setting, then the new server version (one brief
+  disconnect). Do NOT change the `dunnin` password before both are live;
+  change it right after, to a long one used nowhere else.
 - **Drinks (B chosen): is the "done when" line right?** It is in
   `docs/decisions/drinks-without-barman.md`, "Chosen: B". Reply "ok"
   or what to change. And: should guests also order side dishes, so
@@ -151,7 +146,7 @@ EMPTY; only Andreas can delete it (Explorer).
 **Known problems:**
 - Every page, and anyone outside the game, can read the account list
   with the scrambled passwords (weak scrambling), on LIVE and staging
-  (Next #7, his choice). Private messages, notes and feedback are
+  (Next #7: the fix is built, not live). Private messages, notes and feedback are
   server-only since 12 Dec.
 - Not checked on live since the publish: everything behind a login
   (Next #1). Checked there without a login: the page loads, connects
@@ -179,6 +174,7 @@ EMPTY; only Andreas can delete it (Explorer).
   sends no mail). Idea: a "newest backup is older than 36 h" alert.
 
 ## History
+- 2026-12-27: Scrambled passwords moved to a server-only list (was Next #7, choice A; server only, NOT on staging or live). New private table `auth_secret`, one-time move `bootstrap_auth_secrets`, rules in `login_rules.rs` (5 new tests). `test:server` 123, `test:page` 164. Throwaway local server, old module with 3 accounts, new one on top: logins, reset, sign-up and log out work before and after the move; outsider, player and game admin cannot read the list. `/security-review`: no findings in the change. Real Edge: `ways-in.mjs` 21 of 21, `two-accounts.mjs relogin` keeps restaurant, chef and money. Not checked: staging, live, a real phone. Record: `docs/decisions/public-passwords.md`.
 - 2026-12-26: Andreas sees the longer (3 s) washing on live.
 - 2026-12-26: washing at a sink 1 s -> 3 s (`v2/spacetime/src/wash_rules.rs`, `test:server` 118; local server: one wash timed at 3.1 s, "washing up" shown). First staging publish refused (old login); after a fresh `spacetime login` published to `dunnin-staging` with no table changes. A wash was not watched on staging (test account logged out). LIVE the same day (his OK): backup by hand `cozybistro-20261226-143219` (47 MB), `dunnin` published with no table changes, no errors in its log.
 - 2026-12-26: Andreas saw plates being washed on LIVE; also "LEAK 1" now and then (79 of 80). Cause: the page stopped counting a leaving guest's plate as "in use" before the server marked it dirty. Fix: "in use" is read from the server's guest rows (`game/dishStockRules.ts` `dishesHeldByGuests`, 2 new tests, `test:page` 164, `tsc`). Local server: total right in 172 of 172 samples; old counting wrong in 31 of them. Live the same day (`22a636f`, page only; live page loads, no console errors).

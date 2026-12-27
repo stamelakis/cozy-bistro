@@ -99,6 +99,10 @@ index.html is the legacy 2D game, served at /classic/. Design docs: `docs/`.
 - **Private messages, password notes and feedback are server-only lists (2026-12-09):** `private_message`, `reset_note`,
   `feedback_note` never get `public`; a caller gets its part through `views.rs`, by the rules in `message_rules.rs` (tested).
   Chat needs a login. Rejected: public lists hidden by the page (anyone can ask the server). `docs/decisions/private-messages.md`
+- **Scrambled passwords are in a server-only list (2026-12-27):** `auth_secret` never gets `public`; `auth_record.password_hash`
+  stays and stays EMPTY (a column can't be dropped). `login` reads the private list first, the old field second, so it works
+  before and after `bootstrap_auth_secrets`. Rules + tests: `login_rules.rs`. Rejected for now: slow scrambling (stalls the
+  server), an outside sign-in service. `docs/decisions/public-passwords.md`
 - **Money rules are pure functions with tests (guest wishes, 2026-11-23):** `wish_rules.rs` decides and returns "what to
   write"; `restaurant_sim.rs` only reads rows and applies it. The $60-a-game-day ceiling comes from the pause (min 120 s)
   stamped on EVERY wish event in `restaurant.last_wish_micros`; change a number there and a test fails. Rejected: rules

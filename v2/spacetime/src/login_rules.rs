@@ -139,6 +139,44 @@ pub fn decide_sign_up(
     None
 }
 
+// ---- Where the scrambled passwords are (choice A of
+// docs/decisions/public-passwords.md, 2026-12-27) ----
+//
+// The account list (`auth_record`) is public: anyone can ask the server for
+// it. The scrambled passwords therefore live in `auth_secret`, a list only
+// the server reads. `auth_record.password_hash` stays, because a column
+// cannot be taken out of a list with rows, and it must stay EMPTY. The two
+// functions below are for accounts made before the move.
+
+/// The scrambled password a login is checked against: the one in the
+/// server-only list, or else the one an account from before the move still
+/// has in the public list. `None` = this account has none, and no password
+/// opens it. An empty text is never a password.
+pub fn hash_that_counts<'a>(secret: Option<&'a str>, public_field: &'a str) -> Option<&'a str> {
+    secret.filter(|h| !h.is_empty())
+        .or(Some(public_field).filter(|h| !h.is_empty()))
+}
+
+/// What the one-time move does with one account.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HashMove {
+    /// The public field is empty already: nothing to do.
+    Done,
+    /// Copy the public field to the server-only list, then empty it.
+    CopyThenBlank,
+    /// The server-only list has this account's password already (set after
+    /// the publish, so it is the newer one): only empty the public field.
+    BlankOnly,
+}
+
+pub fn plan_hash_move(secret: Option<&str>, public_field: &str) -> HashMove {
+    if public_field.is_empty() { return HashMove::Done; }
+    match secret {
+        Some(h) if !h.is_empty() => HashMove::BlankOnly,
+        _ => HashMove::CopyThenBlank,
+    }
+}
+
 #[cfg(test)]
 #[path = "login_rules_tests.rs"]
 mod tests;

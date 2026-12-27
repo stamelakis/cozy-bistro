@@ -15,8 +15,9 @@
 //! the reducers here read the rows, ask it, and write the answer.
 //!
 //! Password hashing: per-user 16-byte salt → SHA-256 of (salt ||
-//! password) → stored as "{salt_hex}${hash_hex}". Verification
-//! uses constant-time comparison via `subtle`.
+//! password) → stored as "{salt_hex}${hash_hex}" in `auth_secret`, a
+//! server-only table; `auth_record` is public and its `password_hash`
+//! stays empty. Verification uses constant-time comparison via `subtle`.
 //!
 //! Admin bootstrap: the FIRST player to sign up with username
 //! "Dunnin" (case-insensitive) is marked `is_admin = true`.
@@ -26,13 +27,13 @@ use spacetimedb::{reducer, ReducerContext, Table};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 use rand::RngCore;
-use crate::login_rules::{self, AccountKeys, Login, LoginFacts, Refusal};
+use crate::login_rules::{self, AccountKeys, HashMove, Login, LoginFacts, Refusal};
 use crate::message_rules::{self, NoteRefusal};
 use crate::tables::{
-    auth_record, ban_record, building, reset_note, player_save,
+    auth_record, auth_secret, ban_record, building, reset_note, player_save,
     restaurant, save_snapshot, co_owner, leaderboard_entry, achievement_unlock,
     hired_staff_member, placed_furniture, account_save, game_reset,
-    AuthRecord, BanRecord, ResetNote,
+    AuthRecord, AuthSecret, BanRecord, ResetNote,
     Building, Restaurant, PlayerSave, AchievementUnlock, GameReset,
 };
 
@@ -96,14 +97,14 @@ pub fn sign_up(ctx: &ReducerContext, username: String, password: String) -> Resu
         )),
     }
 
-    let hash = hash_password(ctx, &password);
+    store_password(ctx, &username_lc, &password);
     let is_admin = username_lc == ADMIN_USERNAME;
 
     ctx.db.auth_record().insert(AuthRecord {
         username: username_lc.clone(),
         identity,
         display_name: username.trim().to_string(),
-        password_hash: hash,
+        password_hash: String::new(), // public list: the hash is in auth_secret
         is_admin,
         created_at: ctx.timestamp,
         // A brand-new account starts CURRENT on the season generation —
@@ -138,8 +139,11 @@ pub fn login(ctx: &ReducerContext, username: String, password: String) -> Result
         open_on: key_or_none(a.identity),
         left_on: key_or_none(a.logged_out_identity),
     });
+    let secret = ctx.db.auth_secret().username().find(&username_lc);
     let password_ok = account.as_ref()
-        .is_some_and(|a| verify_password(&password, &a.password_hash));
+        .and_then(|a| login_rules::hash_that_counts(
+            secret.as_ref().map(|s| s.password_hash.as_str()), &a.password_hash))
+        .is_some_and(|hash| verify_password(&password, hash));
     let ban = if password_ok { ctx.db.ban_record().username().find(&username_lc) } else { None };
     // The remaining facts only matter for a login that may go through;
     // a wrong password never gets to read them.
@@ -438,11 +442,14 @@ pub fn admin_reset_password(ctx: &ReducerContext, target_username: String, new_p
 
     let account = ctx.db.auth_record().username().find(&username_lc)
         .ok_or_else(|| "No account with that username".to_string())?;
-    let new_hash = hash_password(ctx, &new_password);
-    ctx.db.auth_record().username().update(AuthRecord {
-        password_hash: new_hash,
-        ..account
-    });
+    store_password(ctx, &username_lc, &new_password);
+    if !account.password_hash.is_empty() {
+        // An account from before the move: its old hash leaves the public list.
+        ctx.db.auth_record().username().update(AuthRecord {
+            password_hash: String::new(),
+            ..account
+        });
+    }
 
     // Mark the reset request resolved (no-op if request_id = 0 or
     // not found — caller can pass 0 for ad-hoc resets).
@@ -757,6 +764,35 @@ pub fn bootstrap_season_stamps(ctx: &ReducerContext) -> Result<(), String> {
     Ok(())
 }
 
+/// One-shot move of the scrambled passwords out of the public account list
+/// into `auth_secret` (docs/decisions/public-passwords.md, choice A). Run
+/// once by hand right after the publish that adds the table; until then the
+/// old hashes stay readable. `login` works before and after it. Idempotent.
+/// Gate-free by design: it only moves data to a safer place, takes no input
+/// and never changes which password opens an account.
+#[reducer]
+pub fn bootstrap_auth_secrets(ctx: &ReducerContext) -> Result<(), String> {
+    let accounts: Vec<AuthRecord> = ctx.db.auth_record().iter()
+        .filter(|a| !a.password_hash.is_empty())
+        .collect();
+    let (mut copied, mut blanked) = (0, 0);
+    for a in accounts {
+        let secret = ctx.db.auth_secret().username().find(&a.username);
+        match login_rules::plan_hash_move(secret.as_ref().map(|s| s.password_hash.as_str()), &a.password_hash) {
+            HashMove::Done => continue,
+            HashMove::CopyThenBlank => {
+                put_secret(ctx, &a.username, a.password_hash.clone());
+                copied += 1;
+            }
+            HashMove::BlankOnly => {}
+        }
+        ctx.db.auth_record().username().update(AuthRecord { password_hash: String::new(), ..a });
+        blanked += 1;
+    }
+    log::info!("bootstrap_auth_secrets: copied {copied}, emptied {blanked} public field(s)");
+    Ok(())
+}
+
 /// Season reset, done right: the SERVER decides whether this ACCOUNT still
 /// owes the pending generation a wipe. Idempotent per account per
 /// generation — the stamp is written in the same transaction as the wipe,
@@ -829,6 +865,21 @@ fn validate_password(raw: &str) -> Result<(), String> {
         return Err(format!("Password must be {}-{} characters", PASSWORD_MIN_LEN, PASSWORD_MAX_LEN));
     }
     Ok(())
+}
+
+/// Scramble a new password and keep it in the server-only list.
+fn store_password(ctx: &ReducerContext, username_lc: &str, password: &str) {
+    let hash = hash_password(ctx, password);
+    put_secret(ctx, username_lc, hash);
+}
+
+fn put_secret(ctx: &ReducerContext, username_lc: &str, password_hash: String) {
+    let row = AuthSecret { username: username_lc.to_string(), password_hash };
+    if ctx.db.auth_secret().username().find(&row.username).is_some() {
+        ctx.db.auth_secret().username().update(row);
+    } else {
+        ctx.db.auth_secret().insert(row);
+    }
 }
 
 fn hash_password(ctx: &ReducerContext, password: &str) -> String {
